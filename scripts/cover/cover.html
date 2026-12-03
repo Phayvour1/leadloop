@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Leadloop — cover</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1600px; height: 1200px; overflow: hidden; }
+  body {
+    background: #0c0d0c;
+    color: #eceee7;
+    font-family: "Geist", system-ui, sans-serif;
+    position: relative;
+  }
+  .grid {
+    position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(236,238,231,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(236,238,231,.05) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse at 30% 20%, black 20%, transparent 75%);
+  }
+  .glow { position: absolute; border-radius: 50%; filter: blur(90px); }
+  .glow.a { width: 760px; height: 420px; left: -120px; top: -160px; background: rgba(198,241,53,.20); }
+  .glow.b { width: 900px; height: 520px; right: -260px; bottom: -200px; background: rgba(198,241,53,.13); }
+  header { position: absolute; left: 96px; top: 88px; width: 760px; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand span { font-family: "Bricolage Grotesque"; font-weight: 600; font-size: 34px; letter-spacing: -.02em; }
+  .pill { display: inline-flex; align-items: center; gap: 10px; margin-top: 44px; border: 1px solid rgba(236,238,231,.16); border-radius: 999px; padding: 7px 16px 7px 7px; font-size: 18px; color: rgba(236,238,231,.75); }
+  .pill b { background: #c6f135; color: #0c0d0c; border-radius: 999px; padding: 3px 12px; font-size: 15px; }
+  h1 { font-family: "Bricolage Grotesque"; font-weight: 600; font-size: 84px; line-height: .98; letter-spacing: -.035em; margin-top: 26px; }
+  h1 em { font-style: normal; background: linear-gradient(transparent 62%, #c6f135 62%, #c6f135 90%, transparent 90%); color: #eceee7; }
+  p.tag { font-size: 24px; line-height: 1.45; color: rgba(236,238,231,.68); margin-top: 26px; width: 540px; }
+  .stack { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; width: 540px; }
+  .stack span { font-family: "Geist Mono"; font-size: 15px; border: 1px solid rgba(236,238,231,.14); background: rgba(255,255,255,.04); border-radius: 10px; padding: 8px 12px; color: rgba(236,238,231,.85); }
+  .frame { position: absolute; border-radius: 18px; overflow: hidden; background: #141614; border: 1px solid rgba(236,238,231,.14); box-shadow: 0 50px 120px -30px rgba(0,0,0,.8), 0 0 0 8px rgba(255,255,255,.03); }
+  .frame .bar { height: 34px; display: flex; align-items: center; gap: 7px; padding: 0 14px; background: #1b1e1b; border-bottom: 1px solid rgba(236,238,231,.08); }
+  .frame .bar i { width: 10px; height: 10px; border-radius: 50%; background: rgba(236,238,231,.18); display: block; }
+  .frame .bar u { text-decoration: none; margin-left: 14px; font-family: "Geist Mono"; font-size: 12px; color: rgba(236,238,231,.45); }
+  .frame img { display: block; width: 100%; }
+  .f-main { width: 1000px; right: -170px; top: 560px; transform: rotate(-2deg); }
+  .f-detail { width: 640px; left: 70px; bottom: -150px; transform: rotate(2.5deg); }
+  .f-flow { width: 540px; right: 60px; top: 90px; transform: rotate(3deg); }
+  .score { position: absolute; left: 470px; top: 820px; z-index: 5; display: flex; align-items: center; gap: 16px; background: #eceee7; color: #121412; border-radius: 18px; padding: 16px 22px; box-shadow: 0 30px 70px -20px rgba(0,0,0,.7); }
+  .score .ring { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(#d42a2a 0 94%, #e3e2db 94% 100%); }
+  .score .ring b { width: 52px; height: 52px; border-radius: 50%; background: #eceee7; display: grid; place-items: center; font-family: "Bricolage Grotesque"; font-size: 24px; }
+  .score small { display: block; font-size: 13px; color: #5e625c; text-transform: uppercase; letter-spacing: .1em; }
+  .score strong { display: block; font-size: 19px; margin-top: 2px; }
+  .score em { font-style: normal; font-size: 15px; color: #5e625c; }
+  .demo { position: absolute; right: 40px; top: 24px; z-index: 6; font-size: 15px; color: rgba(236,238,231,.55); background: rgba(12,13,12,.8); padding: 6px 12px; border-radius: 8px; }
+</style>
+</head>
+<body>
+  <div class="grid"></div>
+  <div class="glow a"></div>
+  <div class="glow b"></div>
+
+  <div class="frame f-flow"><div class="bar"><i></i><i></i><i></i><u>/app/workflows</u></div><img src="../../screenshots/workflow-test-run.png" alt="" /></div>
+  <div class="frame f-main"><div class="bar"><i></i><i></i><i></i><u>leadloop · pipeline</u></div><img src="../../screenshots/pipeline.png" alt="" /></div>
+  <div class="frame f-detail"><div class="bar"><i></i><i></i><i></i><u>/app/leads/lead_009</u></div><img src="../../screenshots/lead-detail.png" alt="" /></div>
+
+  <header>
+    <div class="brand">
+      <svg width="52" height="52" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#1c201c" stroke="rgba(255,255,255,.15)"/><path d="M10.5 20.5a5.5 5.5 0 1 1 5.5-5.5v1.5a3.5 3.5 0 1 0 3.5-3.5H23" fill="none" stroke="#c6f135" stroke-width="2.6" stroke-linecap="round"/><path d="M20.5 9.8 23.4 13l-2.9 3.2" fill="none" stroke="#c6f135" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>leadloop</span>
+    </div>
+    <div class="pill"><b>AI agent</b> Lead qualification &amp; follow-up automation</div>
+    <h1>Every lead scored, answered &amp; routed <em>in seconds.</em></h1>
+    <p class="tag">Claude enriches and scores inbound leads against your ICP, drafts a personal reply, then books the call, nurtures or archives — via a visual workflow builder.</p>
+    <div class="stack">
+      <span>Next.js 16</span><span>TypeScript</span><span>Claude API</span><span>React Flow</span><span>dnd-kit</span><span>Zapier · n8n webhooks</span>
+    </div>
+  </header>
+
+  <div class="score">
+    <div class="ring"><b>94</b></div>
+    <div><small>AI score · Hot</small><strong>$35k budget, 6-week launch</strong><em>→ booking link sent + Slack alert</em></div>
+  </div>
+
+  <div class="demo">Demo product · fictional data</div>
+</body>
+</html>

@@ -1,29 +1,21 @@
-import { Flame, Snowflake, Sun } from "lucide-react";
-
 import { SOURCE_META, TIER_META } from "@/lib/constants";
 import type { LeadSource, Tier } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const TIER_STYLES: Record<Tier, string> = {
-  hot: "text-hot bg-hot/10 border-hot/25",
-  warm: "text-warm bg-warm/10 border-warm/30",
-  cold: "text-cold bg-cold/10 border-cold/25",
+  hot: "text-hot border-hot/25 bg-hot/10",
+  warm: "text-warm border-warm/25 bg-warm/10",
+  cold: "text-cold border-cold/25 bg-cold/10",
 };
-const TIER_ICONS = { hot: Flame, warm: Sun, cold: Snowflake } as const;
+const TIER_GLYPH: Record<Tier, string> = { hot: "▲", warm: "■", cold: "▼" };
 
-/** Tier chip — always icon + label, never colour alone. */
-export function TierChip({ tier, className, size = "sm" }: { tier: Tier; className?: string; size?: "sm" | "md" }) {
-  const Icon = TIER_ICONS[tier];
+/** Tier chip: a shape and a label, never colour alone. */
+export function TierChip({ tier, className }: { tier: Tier; className?: string }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full border font-semibold",
-        size === "sm" ? "px-1.5 py-px text-[11px]" : "px-2.5 py-0.5 text-xs",
-        TIER_STYLES[tier],
-        className,
-      )}
-    >
-      <Icon className={size === "sm" ? "size-3" : "size-3.5"} strokeWidth={2.4} />
+    <span className={cn("inline-flex h-[18px] items-center gap-1 rounded-sm border px-1.5 text-[11px] font-medium", TIER_STYLES[tier], className)}>
+      <span className="text-[7px] leading-none" aria-hidden>
+        {TIER_GLYPH[tier]}
+      </span>
       {TIER_META[tier].label}
     </span>
   );
@@ -34,35 +26,32 @@ export function tierColorVar(tier: Tier) {
 }
 
 export function SourceBadge({ source, className }: { source: LeadSource; className?: string }) {
+  return <span className={cn("num inline-flex h-[18px] items-center rounded-sm border border-border-strong px-1.5 text-[10.5px] text-muted", className)}>{SOURCE_META[source].short.toLowerCase()}</span>;
+}
+
+/** Score as a mono figure with a thin bar underneath, coloured by tier. */
+export function ScoreCell({ score, tier, className }: { score: number; tier: Tier; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center rounded-md border border-border bg-surface-2 px-1.5 py-px font-mono text-[10.5px] text-muted", className)}>
-      {SOURCE_META[source].short}
+    <span className={cn("inline-flex w-9 flex-col gap-[3px]", className)} aria-label={`Score ${score} of 100`}>
+      <span className="num text-[12.5px] leading-none">{score}</span>
+      <span className="h-[2px] w-full rounded-full bg-surface-3">
+        <span className="block h-full rounded-full" style={{ width: `${score}%`, background: tierColorVar(tier) }} />
+      </span>
     </span>
   );
 }
 
-/** Circular score gauge, coloured by tier. */
-export function ScoreRing({ score, tier, size = 40, stroke = 4, className }: { score: number; tier: Tier; size?: number; stroke?: number; className?: string }) {
+/** Circular score gauge for the lead header. */
+export function ScoreRing({ score, tier, size = 40, stroke = 3, className }: { score: number; tier: Tier; size?: number; stroke?: number; className?: string }) {
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
-  const offset = circumference * (1 - score / 100);
   return (
-    <div className={cn("relative grid place-items-center", className)} style={{ width: size, height: size }} aria-label={`AI score ${score} of 100`}>
+    <div className={cn("relative grid place-items-center", className)} style={{ width: size, height: size }} aria-label={`Score ${score} of 100`}>
       <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="var(--border)" strokeWidth={stroke} />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          stroke={tierColorVar(tier)}
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-        />
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="var(--surface-3)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={tierColorVar(tier)} strokeWidth={stroke} strokeDasharray={circumference} strokeDashoffset={circumference * (1 - score / 100)} />
       </svg>
-      <span className="absolute font-display font-semibold tabular-nums" style={{ fontSize: size * 0.34 }}>
+      <span className="num absolute" style={{ fontSize: size * 0.32 }}>
         {score}
       </span>
     </div>
@@ -71,7 +60,7 @@ export function ScoreRing({ score, tier, size = 40, stroke = 4, className }: { s
 
 export function Avatar({ name, className }: { name: string; className?: string }) {
   const hue = [...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 360;
-  const initialsText = name
+  const text = name
     .split(/\s+/)
     .slice(0, 2)
     .map((p) => p[0])
@@ -79,11 +68,11 @@ export function Avatar({ name, className }: { name: string; className?: string }
     .toUpperCase();
   return (
     <span
-      className={cn("grid size-8 shrink-0 place-items-center rounded-full text-[11px] font-semibold text-white", className)}
-      style={{ background: `oklch(0.55 0.09 ${hue})` }}
+      className={cn("grid size-6 shrink-0 place-items-center rounded-full text-[9.5px] font-semibold", className)}
+      style={{ background: `oklch(0.32 0.05 ${hue})`, color: `oklch(0.88 0.05 ${hue})` }}
       aria-hidden="true"
     >
-      {initialsText}
+      {text}
     </span>
   );
 }

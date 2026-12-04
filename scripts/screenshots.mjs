@@ -13,15 +13,21 @@ await mkdir(out, { recursive: true });
 const shot = (name) => path.join(out, `${name}.png`);
 
 const browser = await chromium.launch();
-await (await browser.newPage()).request.post(`${BASE}/api/reset`);
+
+// Each run opens its own private copy of the sample workspace.
+async function openSample(page) {
+  await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
+  await page.locator('button:visible:has-text("Open the sample workspace")').click();
+  await page.waitForURL(/\/app/);
+}
 
 async function desktop() {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, colorScheme: "light" });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
 
   await page.goto(BASE, { waitUntil: "networkidle" });
-  await page.waitForTimeout(5200); // let the hero flow animate a few leads through
   await page.screenshot({ path: shot("landing") });
+  await openSample(page);
 
   await page.goto(`${BASE}/app`, { waitUntil: "networkidle" });
   await page.waitForTimeout(600);
@@ -47,8 +53,8 @@ async function mobile() {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   await page.goto(BASE, { waitUntil: "networkidle" });
-  await page.waitForTimeout(3000);
   await page.screenshot({ path: shot("landing-mobile") });
+  await openSample(page);
   await page.goto(`${BASE}/app`, { waitUntil: "networkidle" });
   await page.waitForTimeout(600);
   await page.screenshot({ path: shot("pipeline-mobile") });
@@ -71,6 +77,5 @@ if (process.env.ONLY !== "cover") {
   await mobile();
 }
 await cover();
-await (await browser.newPage()).request.post(`${BASE}/api/reset`);
 await browser.close();
 console.log(`Saved screenshots to ${out}`);

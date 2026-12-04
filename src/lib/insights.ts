@@ -15,11 +15,13 @@ export interface InsightsData {
   bySource: Array<{ source: string; leads: number; hot: number }>;
   scoreBuckets: Array<{ bucket: string; from: number; count: number; tier: Tier }>;
   funnel: Array<{ stage: string; count: number }>;
-  responseTrend: Array<{ week: string; minutes: number; phase: "manual" | "leadloop" }>;
+  responseTrend: Array<{ week: string; minutes: number | null; hot: number; warm: number; cold: number }>;
   thresholds: { hot: number; warm: number };
 }
 
-function median(values: number[]): number {
+const WEEKS = 4;
+
+export function median(values: number[]): number {
   if (!values.length) return 0;
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
@@ -54,31 +56,31 @@ export function computeInsights(leads: Lead[], thresholds: { hot: number; warm: 
 
   const funnel = [
     { stage: "Received", count: leads.length },
-    { stage: "Qualified (hot + warm)", count: scored.filter((l) => tierOf(l) !== "cold").length },
+    { stage: "Qualified", count: scored.filter((l) => tierOf(l) !== "cold").length },
     { stage: "Replied", count: reachedContacted.length },
     { stage: "Meeting booked", count: meetings.length },
     { stage: "Won", count: won.length },
   ];
 
-  // Weekly median time-to-first-reply. The first four weeks are an illustrative
-  // manual baseline; the last four are computed from leads handled by Leadloop.
+  // Weekly volume and median time to first reply, oldest week first. Weeks with no
+  // replies have no median rather than a made-up one.
   const week = 7 * 24 * 3600 * 1000;
-  const manual = [452, 388, 515, 431];
-  const responseTrend: InsightsData["responseTrend"] = manual.map((minutes, i) => ({
-    week: weekLabel(now - (7 - i) * week),
-    minutes,
-    phase: "manual",
-  }));
-  for (let i = 3; i >= 0; i--) {
+  const responseTrend: InsightsData["responseTrend"] = [];
+  for (let i = WEEKS - 1; i >= 0; i--) {
     const start = now - (i + 1) * week;
     const end = now - i * week;
-    const inWeek = leads
-      .filter((l) => {
-        const t = new Date(l.createdAt).getTime();
-        return t >= start && t < end && typeof l.firstResponseSeconds === "number";
-      })
-      .map((l) => l.firstResponseSeconds!);
-    responseTrend.push({ week: weekLabel(end - week), minutes: Number((median(inWeek.length ? inWeek : responseTimes) / 60).toFixed(1)), phase: "leadloop" });
+    const inWeek = leads.filter((l) => {
+      const t = new Date(l.createdAt).getTime();
+      return t >= start && t < end;
+    });
+    const replies = inWeek.map((l) => l.firstResponseSeconds).filter((v): v is number => typeof v === "number");
+    responseTrend.push({
+      week: weekLabel(start),
+      minutes: replies.length ? Number((median(replies) / 60).toFixed(1)) : null,
+      hot: inWeek.filter((l) => tierOf(l) === "hot").length,
+      warm: inWeek.filter((l) => tierOf(l) === "warm").length,
+      cold: inWeek.filter((l) => tierOf(l) === "cold").length,
+    });
   }
 
   return {

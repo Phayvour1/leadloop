@@ -1,8 +1,8 @@
 import type { EmailDraft, Lead, Settings } from "@/lib/types";
 
 /**
- * Templated email drafts — the demo-mode counterpart to Claude drafting.
- * Deterministic so the portfolio demo always produces sensible copy.
+ * Templated email drafts, used when Claude isn't configured or a call fails.
+ * Deterministic, so the same lead always gets the same sensible reply.
  */
 
 export type DraftVariant = "initial" | "regenerate" | "shorter" | "formal";
@@ -23,8 +23,8 @@ function detailLine(lead: Lead): string {
   if (timelineSignal && timelineSignal !== "Not stated" && timelineSignal !== "No near-term date")
     return `${timelinePhrase(timelineSignal)} for ${company} is workable on our side.`;
   if (budgetSignal && budgetSignal !== "Not stated")
-    return `Thanks for sharing the budget up front — it makes scoping ${company}'s project much easier.`;
-  return `Thanks for telling us about ${company} — it sounds like an interesting brief.`;
+    return `Thanks for sharing the budget up front. It makes scoping ${company}'s project much easier.`;
+  return `Thanks for telling us about ${company}. It sounds like an interesting brief.`;
 }
 
 function timelinePhrase(signal: string): string {
@@ -41,9 +41,9 @@ function timelinePhrase(signal: string): string {
 
 const OPENERS: Record<Settings["tone"]["preset"], string[]> = {
   warm: ["Thanks so much for getting in touch!", "Lovely to hear from you.", "Really appreciate you reaching out."],
-  direct: ["Thanks for the note.", "Got your message — thanks.", "Thanks for reaching out."],
-  formal: ["Thank you for contacting Northwind Studio.", "Thank you for your enquiry.", "We appreciate your interest in working with us."],
-  playful: ["You had us at 'redesign'.", "This made our morning!", "Ooh, a fresh brief — thank you!"],
+  direct: ["Thanks for the note.", "Got your message, thanks.", "Thanks for reaching out."],
+  formal: ["Thank you for getting in touch.", "Thank you for your enquiry.", "We appreciate your interest in working with us."],
+  playful: ["You had us at 'redesign'.", "This made our morning!", "Ooh, a fresh brief. Thank you!"],
 };
 
 export function templateDraft(
@@ -66,18 +66,18 @@ export function templateDraft(
   let paragraphs: string[];
 
   if (tier === "hot") {
-    subject = `${lead.raw.company ?? "Your project"} × Northwind — next steps`;
+    subject = `${lead.raw.company ?? "Your project"} × ${settings.icp.businessName}: next steps`;
     paragraphs = [
       `${opener} ${detail}`,
       "The best next step is a 30-minute discovery call where we walk through goals, scope and a rough plan. You'll leave with a ballpark estimate either way.",
-      `Grab any slot that suits you here: ${bookingLink}`,
+      bookingLink ? `Grab any slot that suits you here: ${bookingLink}` : "Reply with a couple of times that suit you this week and I'll send an invite.",
     ];
   } else if (tier === "warm") {
     subject = `Re: your ${lead.qualification?.enrichment.projectType.toLowerCase() ?? "project"} enquiry`;
     paragraphs = [
       `${opener} ${detail}`,
-      "To point you in the right direction, could you share roughly what budget range and launch date you have in mind? Our website projects start at $8k and combined website + brand packages at $15k.",
-      `If it's easier to talk it through, you can book a short call here: ${bookingLink}`,
+      `To point you in the right direction, could you share roughly what budget range and start date you have in mind? For reference: ${settings.icp.offer}`,
+      bookingLink ? `If it's easier to talk it through, you can book a short call here: ${bookingLink}` : "If it's easier to talk it through, just reply and we'll find a time.",
     ];
   } else {
     subject = "Thanks for reaching out";
@@ -88,7 +88,7 @@ export function templateDraft(
   }
 
   if (variant === "shorter") {
-    paragraphs = paragraphs.slice(0, 1).concat(tier === "cold" ? [] : [`Book a quick call: ${bookingLink}`]);
+    paragraphs = paragraphs.slice(0, 1).concat(tier === "cold" || !bookingLink ? [] : [`Book a quick call: ${bookingLink}`]);
   }
 
   const closing = tone === "formal" ? "Kind regards," : tone === "playful" ? "Cheers," : "Best,";

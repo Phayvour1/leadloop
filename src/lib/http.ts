@@ -42,7 +42,7 @@ export function parseWith<T extends z.ZodType>(schema: T, data: unknown):
 export function limitAI(request: Request, bucket: string): NextResponse | null {
   const result = rateLimit(`${bucket}:${clientIp(request)}`, AI_LIMIT.limit, AI_LIMIT.windowMs);
   if (result.ok) return null;
-  const response = jsonError(429, "Too many requests — please slow down.");
+  const response = jsonError(429, "Too many requests. Try again in a few minutes.");
   response.headers.set("Retry-After", String(result.retryAfterSeconds));
   return response;
 }

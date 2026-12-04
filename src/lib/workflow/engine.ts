@@ -68,15 +68,15 @@ export async function executeWorkflow(
 
     switch (config.kind) {
       case "trigger": {
-        message = `Lead received from ${lead.raw.source.replace("_", " ")} — ${lead.raw.name}${lead.raw.company ? `, ${lead.raw.company}` : ""}`;
+        message = `Lead received from ${lead.raw.source.replace("_", " ")}: ${lead.raw.name}${lead.raw.company ? `, ${lead.raw.company}` : ""}`;
         break;
       }
       case "qualify": {
         const qualification = await qualifyLead(lead.raw, settings.icp, { engine: config.engine });
         lead.qualification = qualification;
         lead.stage = "qualified";
-        message = `Scored ${qualification.score}/100 (${qualification.tier}) via ${qualification.engine === "claude" ? qualification.model : "heuristic engine"} — ${qualification.summary}`;
-        addEvent({ kind: "qualified", title: `AI scored ${qualification.score} · ${qualification.tier}`, detail: qualification.summary, actor: "ai" });
+        message = `Scored ${qualification.score}/100 (${qualification.tier}) via ${qualification.engine === "claude" ? qualification.model : "rules engine"}. ${qualification.summary}`;
+        addEvent({ kind: "qualified", title: `Scored ${qualification.score} · ${qualification.tier}`, detail: qualification.summary, actor: "ai" });
         break;
       }
       case "branch": {
@@ -93,7 +93,7 @@ export async function executeWorkflow(
       case "wait": {
         offsetMinutes += config.days * 24 * 60;
         status = "scheduled";
-        message = `Pausing ${config.days} day${config.days === 1 ? "" : "s"} — following steps are queued`;
+        message = `Pausing ${config.days} day${config.days === 1 ? "" : "s"}. Later steps are scheduled.`;
         addEvent({ kind: "wait", title: `Waiting ${config.days} days`, actor: "automation" });
         break;
       }
@@ -151,13 +151,13 @@ async function runAction(config: ActionConfig, lead: Lead, settings: Settings, d
     case "send_email": {
       const draft = await draftReply(lead, settings, "initial", lead.draft);
       lead.draft = draft;
-      const via = integrations.gmail ? "Gmail" : "built-in mailer";
+      const via = integrations.gmail ? "Gmail" : "the built-in mailer";
       if (config.mode === "review") {
         return {
           lead,
           status: "pending_review",
           message: `Draft “${draft.subject}” ready for human review`,
-          event: { kind: "email_drafted", title: "Reply drafted — awaiting approval", detail: draft.subject, actor: "ai" },
+          event: { kind: "email_drafted", title: "Reply drafted, awaiting approval", detail: draft.subject, actor: "ai" },
         };
       }
       if (!deferred) {
@@ -166,26 +166,26 @@ async function runAction(config: ActionConfig, lead: Lead, settings: Settings, d
       }
       return {
         lead,
-        message: `${scheduledPrefix}Sent “${draft.subject}” via ${via} (simulated)`,
-        event: { kind: "email_sent", title: `${scheduledPrefix}Reply sent automatically`, detail: draft.subject, actor: "automation" },
+        message: `${scheduledPrefix}Reply “${draft.subject}” marked sent via ${via}. Delivery is in preview.`,
+        event: { kind: "email_sent", title: `${scheduledPrefix}Auto-reply marked sent`, detail: draft.subject, actor: "automation" },
       };
     }
     case "slack_alert": {
-      if (!integrations.slack) return { lead, status: "skipped", message: "Slack not connected — skipped" };
+      if (!integrations.slack) return { lead, status: "skipped", message: "Slack not enabled, skipped" };
       const q = lead.qualification;
       return {
         lead,
-        message: `Posted to ${config.target ?? "#sales"}: 🔥 ${lead.raw.name} (${lead.raw.company ?? "no company"}) scored ${q?.score ?? "?"}`,
-        event: { kind: "slack_alert", title: `Slack alert posted to ${config.target ?? "#sales"}`, detail: q?.summary, actor: "automation" },
+        message: `Alert for ${config.target ?? "#sales"} logged: ${lead.raw.name} (${lead.raw.company ?? "no company"}) scored ${q?.score ?? "?"}. Slack delivery is in preview.`,
+        event: { kind: "slack_alert", title: `Slack alert for ${config.target ?? "#sales"}`, detail: q?.summary, actor: "automation" },
       };
     }
     case "create_crm_deal": {
       const crm = integrations.hubspot ? "HubSpot" : integrations.pipedrive ? "Pipedrive" : null;
-      if (!crm) return { lead, status: "skipped", message: "No CRM connected — skipped" };
+      if (!crm) return { lead, status: "skipped", message: "No CRM enabled, skipped" };
       return {
         lead,
-        message: `${scheduledPrefix}Deal created in ${crm} → ${config.target ?? "Discovery stage"} (simulated)`,
-        event: { kind: "crm_deal", title: `${scheduledPrefix}Deal created in ${crm}`, detail: config.target, actor: "automation" },
+        message: `${scheduledPrefix}Deal logged for ${crm}, ${config.target ?? "Discovery stage"}. CRM sync is in preview.`,
+        event: { kind: "crm_deal", title: `${scheduledPrefix}Deal logged for ${crm}`, detail: config.target, actor: "automation" },
       };
     }
     case "add_to_sequence": {
@@ -209,7 +209,7 @@ async function runAction(config: ActionConfig, lead: Lead, settings: Settings, d
       }
       return {
         lead,
-        message: `${scheduledPrefix}Archived — below warm threshold`,
+        message: `${scheduledPrefix}Archived: below the warm threshold`,
         event: { kind: "archived", title: `${scheduledPrefix}Auto-archived`, detail: "Below warm threshold", actor: "automation" },
       };
     }

@@ -1,17 +1,17 @@
 import "server-only";
 
-import { getRepositories } from "@/lib/repo";
+import { getRepository } from "@/lib/repo";
 import type { Lead, RawSubmission } from "@/lib/types";
 import { createId } from "@/lib/utils";
 import { executeWorkflow } from "@/lib/workflow/engine";
 import type { WorkflowRun } from "@/lib/workflow/types";
 
 /**
- * The single ingestion path shared by the public webhook and the
- * "Simulate incoming lead" button: store → run workflow → persist result.
+ * The single ingestion path shared by the inbound webhook, manual entry and
+ * "Simulate a lead": store, run the workspace's workflow, persist the result.
  */
-export async function ingestLead(raw: RawSubmission): Promise<WorkflowRun> {
-  const { leads, settings, workflows } = getRepositories();
+export async function ingestLead(workspace: string, raw: RawSubmission): Promise<WorkflowRun> {
+  const repo = getRepository(workspace);
   const now = new Date().toISOString();
   const lead: Lead = {
     id: createId("lead_"),
@@ -30,9 +30,10 @@ export async function ingestLead(raw: RawSubmission): Promise<WorkflowRun> {
     createdAt: now,
     updatedAt: now,
   };
-  await leads.create(lead);
+  await repo.createLead(lead);
 
-  const run = await executeWorkflow(await workflows.get(), lead, { settings: await settings.get() });
-  await leads.update(lead.id, () => run.lead);
+  const [workflow, settings] = await Promise.all([repo.getWorkflow(), repo.getSettings()]);
+  const run = await executeWorkflow(workflow, lead, { settings });
+  await repo.updateLead(lead.id, () => run.lead);
   return run;
 }

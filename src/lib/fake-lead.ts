@@ -2,7 +2,7 @@ import type { LeadSource, RawSubmission, Tier } from "@/lib/types";
 
 /**
  * Generates realistic, clearly fictional inbound leads for the
- * "Simulate incoming lead" button and workflow test runs.
+ * "Send test lead" button and routing test runs.
  */
 
 const FIRST = ["Maya", "Elliot", "Rosa", "Theo", "Ines", "Kai", "Lucia", "Felix", "Amina", "Jonah", "Sara", "Rahul", "Clara", "Dev", "Noor", "Owen", "Lea", "Mateus"];

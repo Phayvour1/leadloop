@@ -1,37 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
-import {
-  ArrowLeft,
-  Bell,
-  Bot,
-  Briefcase,
-  Building2,
-  CalendarCheck,
-  CircleDollarSign,
-  Clock,
-  Code2,
-  Archive,
-  Factory,
-  Globe2,
-  Inbox,
-  ListChecks,
-  Loader2,
-  Mail,
-  MailCheck,
-  Minimize2,
-  MoveRight,
-  RefreshCw,
-  Send,
-  Sparkles,
-  Target,
-  Timer,
-  Trophy,
-  User,
-  Users,
-  XCircle,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowLeft, Briefcase, Code2, Loader2, Minimize2, RefreshCw, Send, Sparkles, Trash2, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -39,18 +8,20 @@ import { toast } from "sonner";
 
 import { Avatar, ScoreRing, SourceBadge, TierChip } from "@/components/lead-badges";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PreviewTag } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { SOURCE_META, STAGE_META } from "@/lib/constants";
-import { LEAD_STAGES, type EmailDraft, type Lead, type LeadStage, type TimelineKind } from "@/lib/types";
+import { LEAD_STAGES, type EmailDraft, type Lead, type LeadStage } from "@/lib/types";
 import { cn, formatDateTime, formatRelative } from "@/lib/utils";
 
 type DraftVariant = "regenerate" | "shorter" | "formal";
 
-export function LeadDetail({ lead: initialLead }: { lead: Lead }) {
+export function LeadDetail({ lead: initialLead, businessName }: { lead: Lead; businessName: string }) {
   const router = useRouter();
   const [lead, setLead] = useState(initialLead);
   const [previous, setPrevious] = useState(initialLead);
+  const [deleting, setDeleting] = useState(false);
   if (initialLead !== previous) {
     setPrevious(initialLead);
     setLead(initialLead);
@@ -60,14 +31,10 @@ export function LeadDetail({ lead: initialLead }: { lead: Lead }) {
   async function changeStage(stage: LeadStage) {
     const before = lead;
     setLead({ ...lead, stage });
-    const response = await fetch(`/api/leads/${lead.id}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ stage }),
-    });
+    const response = await fetch(`/api/leads/${lead.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ stage }) });
     if (!response.ok) {
       setLead(before);
-      toast.error("Couldn't update stage");
+      toast.error("Couldn't update the stage");
       return;
     }
     const { lead: updated } = (await response.json()) as { lead: Lead };
@@ -76,63 +43,68 @@ export function LeadDetail({ lead: initialLead }: { lead: Lead }) {
     router.refresh();
   }
 
-  return (
-    <div className="px-5 py-5 lg:px-8">
-      <Link href="/app" className="inline-flex items-center gap-1.5 text-[13px] text-muted transition hover:text-foreground">
-        <ArrowLeft className="size-3.5" /> Pipeline
-      </Link>
+  async function remove() {
+    if (!confirm(`Delete ${lead.raw.company ?? lead.raw.name}? The lead and its history are removed for good.`)) return;
+    setDeleting(true);
+    const response = await fetch(`/api/leads/${lead.id}`, { method: "DELETE" });
+    if (response.ok) {
+      toast.success("Lead deleted");
+      router.push("/app");
+      router.refresh();
+    } else {
+      setDeleting(false);
+      toast.error("Couldn't delete the lead");
+    }
+  }
 
-      {/* Header */}
-      <div className="mt-3 flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5 md:flex-row md:items-center">
-        <div className="flex min-w-0 items-center gap-4">
-          <Avatar name={lead.raw.name} className="size-12 text-sm" />
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex flex-col gap-3 border-b border-border px-4 py-3 md:flex-row md:items-center lg:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link href="/app" aria-label="Back to pipeline" className="grid size-7 shrink-0 place-items-center rounded-md border border-border-strong text-muted hover:bg-surface-2 hover:text-foreground">
+            <ArrowLeft className="size-3.5" />
+          </Link>
+          <Avatar name={lead.raw.name} className="size-8 text-[11px]" />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-2xl font-semibold tracking-tight">{lead.raw.company ?? lead.raw.name}</h1>
-              {q && <TierChip tier={q.tier} size="md" />}
-              {lead.archived && <span className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted">Auto-archived</span>}
+              <h1 className="truncate text-[16px] font-semibold tracking-[-0.02em]" data-testid="lead-title">
+                {lead.raw.company ?? lead.raw.name}
+              </h1>
+              {q && <TierChip tier={q.tier} />}
+              {lead.archived && <span className="text-[11px] text-subtle">Archived</span>}
             </div>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-muted">
-              <span>{lead.raw.name}</span>
+            <p className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-subtle">
+              <span className="text-muted">{lead.raw.name}</span>
               {lead.raw.role && <span>· {lead.raw.role}</span>}
               <span>· {lead.raw.email}</span>
-              <SourceBadge source={lead.raw.source} />
-              <span className="text-subtle">received {formatRelative(lead.createdAt)}</span>
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-4 md:ml-auto">
-          <label className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wider text-subtle">
-            Stage
-            <Select value={lead.stage} onChange={(e) => changeStage(e.target.value as LeadStage)} className="w-44 normal-case tracking-normal" aria-label="Pipeline stage">
-              {LEAD_STAGES.map((s) => (
-                <option key={s} value={s}>
-                  {STAGE_META[s].label}
-                </option>
-              ))}
-            </Select>
-          </label>
-          {q && (
-            <div className="flex items-center gap-3 border-l border-border pl-4">
-              <ScoreRing score={q.score} tier={q.tier} size={58} stroke={5} />
-              <div>
-                <p className="text-[11px] font-medium uppercase tracking-wider text-subtle">AI score</p>
-                <p className="text-[13px] text-muted">of 100</p>
-              </div>
-            </div>
-          )}
+        <div className="flex items-center gap-2 md:ml-auto">
+          <Select value={lead.stage} onChange={(e) => changeStage(e.target.value as LeadStage)} className="h-7 w-40 text-[12.5px]" aria-label="Pipeline stage">
+            {LEAD_STAGES.map((s) => (
+              <option key={s} value={s}>
+                {STAGE_META[s].label}
+              </option>
+            ))}
+          </Select>
+          <Button variant="ghost" size="icon-sm" onClick={remove} disabled={deleting} aria-label="Delete lead" title="Delete lead" data-testid="delete-lead">
+            {deleting ? <Loader2 className="animate-spin" /> : <Trash2 />}
+          </Button>
+          {q && <ScoreRing score={q.score} tier={q.tier} size={40} className="ml-1" />}
         </div>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-2">
-        {q ? <ScoreBreakdown lead={lead} /> : <Card className="p-6 text-sm text-muted">Not qualified yet.</Card>}
-        <DraftEditor lead={lead} onLeadChange={setLead} />
-      </div>
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <EnrichmentPanel lead={lead} />
-        <RawSubmission lead={lead} />
-        <TimelinePanel lead={lead} />
+      <div className="grid flex-1 gap-3 p-3 lg:p-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-3">
+          {q ? <ScoreBreakdown lead={lead} businessName={businessName} /> : <Card className="p-4 text-[13px] text-muted">Not scored yet.</Card>}
+          <DraftEditor lead={lead} onLeadChange={setLead} />
+        </div>
+        <div className="min-w-0 space-y-3">
+          <RawSubmission lead={lead} />
+          <EnrichmentPanel lead={lead} />
+          <TimelinePanel lead={lead} />
+        </div>
       </div>
     </div>
   );
@@ -140,79 +112,71 @@ export function LeadDetail({ lead: initialLead }: { lead: Lead }) {
 
 /* ---------------------------------------------------------------- score breakdown */
 
-function ScoreBreakdown({ lead }: { lead: Lead }) {
+function ScoreBreakdown({ lead, businessName }: { lead: Lead; businessName: string }) {
   const q = lead.qualification!;
   const totalWeight = q.criteria.reduce((s, c) => s + c.weight, 0) || 1;
   return (
     <Card data-testid="score-breakdown">
       <CardHeader>
-        <div>
-          <CardTitle className="flex items-center gap-2">
-            <Target className="size-4 text-moss" /> Score breakdown
-          </CardTitle>
-          <CardDescription className="mt-1">Weighted against Northwind Studio&apos;s ideal customer profile</CardDescription>
-        </div>
-        <EngineBadge engine={q.engine} model={q.model} latencyMs={q.latencyMs} />
+        <CardTitle>Score breakdown</CardTitle>
+        <span className="num text-[11px] text-subtle" title={q.engine === "claude" ? "Scored by Claude with structured outputs" : "Scored by the built-in rules engine"}>
+          {q.engine === "claude" ? q.model : "rules v1"} · {(q.latencyMs / 1000).toFixed(1)}s
+        </span>
       </CardHeader>
-      <CardContent>
-        <div className="rounded-xl border border-border bg-background px-3.5 py-3">
-          <p className="flex items-start gap-2 text-[14px] font-medium leading-snug">
-            <Sparkles className="mt-0.5 size-4 shrink-0 text-moss" />
-            {q.summary}
-          </p>
-          <p className="mt-2 flex items-center gap-1.5 pl-6 text-[12.5px] text-muted">
-            <MoveRight className="size-3.5" /> Next action: <span className="font-medium text-foreground">{q.nextAction.label}</span>
-          </p>
-        </div>
-
-        <ul className="mt-4 space-y-3.5">
-          {q.criteria.map((c, i) => {
-            const contribution = Math.round(((c.weight * c.score) / (totalWeight * 10)) * 100);
-            return (
-              <li key={c.criterionId}>
-                <div className="flex items-baseline justify-between gap-3 text-[13px]">
-                  <span className="font-medium">
-                    {c.label}
-                    <span className="ml-1.5 font-mono text-[11px] font-normal text-subtle">weight {c.weight}</span>
-                  </span>
-                  <span className="shrink-0 font-mono text-[12px] tabular-nums text-muted">
-                    <span className="text-foreground">{c.score}</span>/10 · +{contribution} pts
-                  </span>
-                </div>
-                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-2">
-                  <motion.div
-                    className="h-full rounded-full"
-                    style={{ background: barColor(c.score) }}
-                    initial={{ width: 0 }}
-                    animate={{ width: `${c.score * 10}%` }}
-                    transition={{ duration: 0.7, delay: i * 0.07, ease: "easeOut" }}
-                  />
-                </div>
-                <p className="mt-1 text-[12.5px] leading-snug text-muted">{c.reason}</p>
-              </li>
-            );
-          })}
-        </ul>
-      </CardContent>
+      <div className="border-b border-border px-3.5 py-3">
+        <p className="flex items-start gap-2 text-[13.5px] leading-snug">
+          <Sparkles className="mt-0.5 size-3.5 shrink-0 text-accent" />
+          {q.summary}
+        </p>
+        <p className="mt-1.5 pl-5.5 text-[12px] text-subtle">
+          Next: <span className="text-muted">{q.nextAction.label}</span>
+        </p>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-[12.5px]">
+          <thead>
+            <tr className="border-b border-border text-left text-[11px] text-subtle">
+              <th className="px-3.5 py-1.5 font-medium">Criterion</th>
+              <th className="hidden w-14 px-2 py-1.5 text-right font-medium sm:table-cell">Weight</th>
+              <th className="w-14 px-2 py-1.5 font-medium sm:w-28">Score</th>
+              <th className="w-14 px-3.5 py-1.5 text-right font-medium">Points</th>
+            </tr>
+          </thead>
+          <tbody>
+            {q.criteria.map((c) => {
+              const points = (c.weight * c.score) / (totalWeight * 10) * 100;
+              return (
+                <tr key={c.criterionId} className="border-b border-border/70 align-top last:border-0">
+                  <td className="px-3.5 py-2">
+                    <span className="font-medium">{c.label}</span>
+                    <span className="num ml-1.5 text-[11px] text-subtle sm:hidden">×{c.weight}</span>
+                    <span className="mt-0.5 block text-[12px] leading-snug text-subtle">{c.reason}</span>
+                  </td>
+                  <td className="num hidden px-2 py-2 text-right text-muted sm:table-cell">{c.weight}</td>
+                  <td className="px-2 py-2">
+                    <span className="flex items-center gap-2">
+                      <span className="num w-8">{c.score}/10</span>
+                      <span className="hidden h-1 flex-1 rounded-full bg-surface-3 sm:block">
+                        <span className="block h-full rounded-full" style={{ width: `${c.score * 10}%`, background: c.score >= 8 ? "var(--positive)" : c.score >= 5 ? "var(--warm)" : "var(--hot)" }} />
+                      </span>
+                    </span>
+                  </td>
+                  <td className="num px-3.5 py-2 text-right">{points.toFixed(1)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr className="border-t border-border bg-surface-2 text-[12px]">
+              <td className="px-3.5 py-1.5 text-subtle" colSpan={3}>
+                Weighted against {businessName}&apos;s profile
+              </td>
+              <td className="num px-3.5 py-1.5 text-right">{q.score}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
     </Card>
-  );
-}
-
-function barColor(score: number) {
-  if (score >= 8) return "var(--moss)";
-  if (score >= 5) return "var(--warm)";
-  return "var(--hot)";
-}
-
-function EngineBadge({ engine, model, latencyMs }: { engine: "claude" | "heuristic"; model: string; latencyMs: number }) {
-  return (
-    <span
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2 py-0.5 font-mono text-[10.5px] text-muted"
-      title={engine === "claude" ? "Scored by Claude with structured outputs" : "Scored by the deterministic demo engine"}
-    >
-      <Bot className="size-3" />
-      {engine === "claude" ? model : "heuristic · demo"} · {(latencyMs / 1000).toFixed(1)}s
-    </span>
   );
 }
 
@@ -241,7 +205,7 @@ function DraftEditor({ lead, onLeadChange }: { lead: Lead; onLeadChange: (lead: 
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ variant, current: subject && body ? { subject, body } : undefined }),
       });
-      if (!response.ok) throw new Error(response.status === 429 ? "Rate limit reached — try again shortly." : `HTTP ${response.status}`);
+      if (!response.ok) throw new Error(response.status === 429 ? "Rate limit reached. Try again shortly." : `HTTP ${response.status}`);
       const { draft } = (await response.json()) as { draft: EmailDraft };
       onLeadChange({ ...lead, draft });
     } catch (error) {
@@ -254,97 +218,93 @@ function DraftEditor({ lead, onLeadChange }: { lead: Lead; onLeadChange: (lead: 
   async function send() {
     setBusy("send");
     try {
-      const response = await fetch(`/api/leads/${lead.id}/send`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ subject, body }),
-      });
+      const response = await fetch(`/api/leads/${lead.id}/send`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ subject, body }) });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const { lead: updated } = (await response.json()) as { lead: Lead };
       onLeadChange(updated);
-      toast.success("Reply sent (simulated)", { description: `To ${lead.raw.email} — logged on the timeline.` });
+      toast.success("Reply approved", { description: "Logged on the timeline. Email delivery is in preview." });
       router.refresh();
     } catch (error) {
-      toast.error("Couldn't send", { description: (error as Error).message });
+      toast.error("Couldn't approve the reply", { description: (error as Error).message });
     } finally {
       setBusy(null);
     }
   }
 
+  const author = lead.draft
+    ? lead.draft.generatedBy === "claude"
+      ? `drafted by ${lead.draft.model ?? "Claude"}`
+      : lead.draft.generatedBy === "template"
+        ? "drafted from template"
+        : "edited by you"
+    : "";
+
   return (
-    <Card data-testid="draft-editor" className="flex flex-col">
+    <Card data-testid="draft-editor">
       <CardHeader>
-        <div>
-          <CardTitle className="flex items-center gap-2">
-            <Mail className="size-4 text-moss" /> AI-drafted reply
-          </CardTitle>
-          <CardDescription className="mt-1">
-            {lead.draft
-              ? `${lead.draft.generatedBy === "claude" ? `Written by ${lead.draft.model ?? "Claude"}` : lead.draft.generatedBy === "template" ? "Template draft (demo mode)" : "Edited by you"} · v${lead.draft.version}`
-              : "No draft yet"}
-          </CardDescription>
+        <div className="flex items-center gap-2">
+          <CardTitle>Reply</CardTitle>
+          {lead.draft && (
+            <span className="num text-[11px] text-subtle">
+              v{lead.draft.version} · {author}
+            </span>
+          )}
         </div>
         {sent ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-moss/10 px-2 py-0.5 text-[11.5px] font-medium text-moss">
-            <MailCheck className="size-3.5" /> Sent {formatRelative(lead.draft!.sentAt!)}
-          </span>
+          <span className="text-[11.5px] text-positive">Approved {formatRelative(lead.draft!.sentAt!)}</span>
         ) : lead.draft ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-warm/10 px-2 py-0.5 text-[11.5px] font-medium text-warm">
-            <Clock className="size-3.5" /> Awaiting review
-          </span>
+          <span className="text-[11.5px] text-warm">Awaiting review</span>
         ) : null}
       </CardHeader>
-      <CardContent className="flex flex-1 flex-col">
-        {lead.draft ? (
-          <>
-            <div className="rounded-xl border border-border bg-background">
-              <div className="flex items-center gap-2 border-b border-border px-3 py-2 text-[12.5px]">
-                <span className="w-14 text-subtle">To</span>
-                <span className="truncate">
-                  {lead.raw.name} &lt;{lead.raw.email}&gt;
-                </span>
-              </div>
-              <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-[12.5px]">
-                <span className="w-14 shrink-0 text-subtle">Subject</span>
-                <Input value={subject} onChange={(e) => setSubject(e.target.value)} className="h-7 border-none bg-transparent px-0 font-medium focus:ring-0" aria-label="Email subject" />
-              </div>
-              <Textarea
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-                rows={11}
-                className={cn("min-h-[240px] resize-y rounded-t-none border-none bg-transparent text-[13.5px] focus:ring-0", busy && busy !== "send" && "opacity-50")}
-                aria-label="Email body"
-              />
+      {lead.draft ? (
+        <>
+          <div className="text-[12.5px]">
+            <div className="flex h-8 items-center gap-2 border-b border-border px-3.5">
+              <span className="w-14 shrink-0 text-subtle">To</span>
+              <span className="truncate text-muted">
+                {lead.raw.name} &lt;{lead.raw.email}&gt;
+              </span>
             </div>
-            <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              <ActionButton icon={RefreshCw} label="Regenerate" busy={busy === "regenerate"} disabled={!!busy} onClick={() => rewrite("regenerate")} />
-              <ActionButton icon={Minimize2} label="Make shorter" busy={busy === "shorter"} disabled={!!busy} onClick={() => rewrite("shorter")} />
-              <ActionButton icon={Briefcase} label="More formal" busy={busy === "formal"} disabled={!!busy} onClick={() => rewrite("formal")} />
-              <Button className="ml-auto" size="sm" variant={sent ? "outline" : "primary"} onClick={send} disabled={!!busy || !subject || !body} data-testid="send-email">
+            <div className="flex h-8 items-center gap-2 border-b border-border px-3.5">
+              <span className="w-14 shrink-0 text-subtle">Subject</span>
+              <Input value={subject} onChange={(e) => setSubject(e.target.value)} className="h-7 border-none bg-transparent px-0 font-medium hover:border-none focus:ring-0" aria-label="Email subject" />
+            </div>
+            <Textarea
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              rows={13}
+              className={cn("min-h-[230px] resize-y rounded-none border-none bg-transparent px-3.5 text-[13px] hover:border-none focus:ring-0", busy && busy !== "send" && "opacity-50")}
+              aria-label="Email body"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-border px-3 py-2">
+            <ActionButton icon={RefreshCw} label="Regenerate" busy={busy === "regenerate"} disabled={!!busy} onClick={() => rewrite("regenerate")} />
+            <ActionButton icon={Minimize2} label="Shorter" busy={busy === "shorter"} disabled={!!busy} onClick={() => rewrite("shorter")} />
+            <ActionButton icon={Briefcase} label="More formal" busy={busy === "formal"} disabled={!!busy} onClick={() => rewrite("formal")} />
+            <div className="ml-auto flex items-center gap-2">
+              <PreviewTag />
+              <Button size="sm" variant={sent ? "outline" : "primary"} onClick={send} disabled={!!busy || !subject || !body} data-testid="send-email">
                 {busy === "send" ? <Loader2 className="animate-spin" /> : <Send />}
-                {sent ? "Send again" : "Approve & send"}
-              </Button>
-            </div>
-            <p className="mt-2 text-[11.5px] text-subtle">Sending is simulated in this demo — nothing leaves the app.</p>
-          </>
-        ) : (
-          <div className="grid flex-1 place-items-center rounded-xl border border-dashed border-border-strong p-8 text-center">
-            <div>
-              <p className="text-sm text-muted">This lead hasn&apos;t been routed yet, so there&apos;s no reply.</p>
-              <Button className="mt-3" variant="lime" onClick={() => rewrite("initial")} disabled={!!busy}>
-                {busy === "initial" ? <Loader2 className="animate-spin" /> : <Sparkles />} Draft a reply with AI
+                {sent ? "Approve again" : "Approve & send"}
               </Button>
             </div>
           </div>
-        )}
-      </CardContent>
+        </>
+      ) : (
+        <CardContent className="py-8 text-center">
+          <p className="text-[12.5px] text-muted">This lead hasn&apos;t been routed to a reply yet.</p>
+          <Button className="mt-3" size="sm" onClick={() => rewrite("initial")} disabled={!!busy}>
+            {busy === "initial" ? <Loader2 className="animate-spin" /> : <Sparkles />} Draft a reply
+          </Button>
+        </CardContent>
+      )}
     </Card>
   );
 }
 
 function ActionButton({ icon: Icon, label, busy, disabled, onClick }: { icon: LucideIcon; label: string; busy: boolean; disabled: boolean; onClick: () => void }) {
   return (
-    <Button variant="outline" size="sm" className="px-2.5 text-[12.5px]" onClick={onClick} disabled={disabled}>
+    <Button variant="ghost" size="sm" onClick={onClick} disabled={disabled}>
       {busy ? <Loader2 className="animate-spin" /> : <Icon />}
       {label}
     </Button>
@@ -356,65 +316,41 @@ function ActionButton({ icon: Icon, label, busy, disabled, onClick }: { icon: Lu
 function EnrichmentPanel({ lead }: { lead: Lead }) {
   const e = lead.qualification?.enrichment;
   if (!e) return null;
-  const rows: Array<{ icon: LucideIcon; label: string; value: string }> = [
-    { icon: Users, label: "Company size", value: e.companySizeGuess },
-    { icon: Factory, label: "Industry", value: e.industry },
-    { icon: Briefcase, label: "Project", value: e.projectType },
-    { icon: CircleDollarSign, label: "Budget", value: e.budgetSignal },
-    { icon: Timer, label: "Timeline", value: e.timelineSignal },
-    { icon: Globe2, label: "Region", value: e.region ?? "Unknown" },
+  const rows: Array<[string, string]> = [
+    ["Company size", e.companySizeGuess],
+    ["Industry", e.industry],
+    ["Project", e.projectType],
+    ["Budget", e.budgetSignal],
+    ["Timeline", e.timelineSignal],
+    ["Region", e.region ?? "Unknown"],
   ];
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Sparkles className="size-4 text-moss" /> AI enrichment
-        </CardTitle>
-        <span className="text-[11.5px] text-subtle">inferred from submission</span>
+        <CardTitle>Enrichment</CardTitle>
+        <span className="num text-[11px] text-subtle">confidence {Math.round(e.confidence * 100)}%</span>
       </CardHeader>
-      <CardContent>
-        <dl className="divide-y divide-border">
-          {rows.map(({ icon: Icon, label, value }) => (
-            <div key={label} className="flex items-center gap-3 py-2 text-[13px]">
-              <dt className="flex w-32 shrink-0 items-center gap-2 text-muted">
-                <Icon className="size-3.5" /> {label}
-              </dt>
-              <dd className="min-w-0 truncate font-medium" title={value}>
-                {value}
-              </dd>
-            </div>
-          ))}
-          <div className="py-2.5 text-[13px]">
-            <dt className="flex items-center justify-between text-muted">
-              <span className="flex items-center gap-2">
-                <Target className="size-3.5" /> Intent
-              </span>
-              <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize", e.intent === "high" ? "bg-moss/15 text-moss" : e.intent === "medium" ? "bg-warm/15 text-warm" : "bg-hot/10 text-hot")}>
-                {e.intent}
-              </span>
-            </dt>
-            <dd className="mt-2 flex flex-wrap gap-1.5">
-              {e.intentSignals.length ? (
-                e.intentSignals.map((signal) => (
-                  <span key={signal} className="rounded-md border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-muted">
-                    {signal}
-                  </span>
-                ))
-              ) : (
-                <span className="text-[12px] text-subtle">No explicit signals</span>
-              )}
+      <dl className="text-[12.5px]">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex h-8 items-center gap-3 border-b border-border/70 px-3.5">
+            <dt className="w-28 shrink-0 text-subtle">{label}</dt>
+            <dd className="min-w-0 truncate" title={value}>
+              {value}
             </dd>
           </div>
-          <div className="pt-2.5 text-[13px]">
-            <dt className="flex items-center justify-between text-muted">
-              Confidence <span className="font-mono text-[12px]">{Math.round(e.confidence * 100)}%</span>
-            </dt>
-            <dd className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2">
-              <div className="h-full rounded-full bg-ink" style={{ width: `${e.confidence * 100}%` }} />
-            </dd>
-          </div>
-        </dl>
-      </CardContent>
+        ))}
+        <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2">
+          <dt className="w-28 shrink-0 text-subtle">Intent</dt>
+          <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+            <span className={cn("mr-1 capitalize", e.intent === "high" ? "text-positive" : e.intent === "medium" ? "text-warm" : "text-hot")}>{e.intent}</span>
+            {e.intentSignals.map((signal) => (
+              <span key={signal} className="num rounded-sm border border-border-strong px-1 text-[10.5px] leading-4 text-muted">
+                {signal}
+              </span>
+            ))}
+          </dd>
+        </div>
+      </dl>
     </Card>
   );
 }
@@ -424,69 +360,47 @@ function EnrichmentPanel({ lead }: { lead: Lead }) {
 function RawSubmission({ lead }: { lead: Lead }) {
   const [showJson, setShowJson] = useState(false);
   const { raw } = lead;
-  const fields: Array<[string, string | undefined, LucideIcon]> = [
-    ["Name", raw.name, User],
-    ["Email", raw.email, Mail],
-    ["Company", raw.company, Building2],
-    ["Role", raw.role, Briefcase],
-    ["Budget", raw.budget, CircleDollarSign],
-    ["Timeline", raw.timeline, Timer],
+  const fields: Array<[string, string | undefined]> = [
+    ["Budget", raw.budget],
+    ["Timeline", raw.timeline],
+    ["Website", raw.website],
+    ["Phone", raw.phone],
   ];
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Inbox className="size-4 text-moss" /> Raw submission
-        </CardTitle>
-        <Button variant="ghost" size="sm" onClick={() => setShowJson((v) => !v)} className="-mr-2 -mt-1 h-7 text-[12px]">
+        <div className="flex items-center gap-2">
+          <CardTitle>Submission</CardTitle>
+          <SourceBadge source={raw.source} />
+        </div>
+        <Button variant="ghost" size="xs" onClick={() => setShowJson((v) => !v)}>
           <Code2 /> {showJson ? "Fields" : "JSON"}
         </Button>
       </CardHeader>
-      <CardContent>
-        {showJson ? (
-          <pre className="max-h-80 overflow-auto rounded-xl border border-border bg-background p-3 font-mono text-[11.5px] leading-relaxed text-muted scrollbar-thin">
-            {JSON.stringify(raw, null, 2)}
-          </pre>
-        ) : (
-          <>
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-[13px]">
-              {fields.map(([label, value]) => (
-                <div key={label} className="min-w-0">
-                  <dt className="text-[11.5px] text-subtle">{label}</dt>
-                  <dd className={cn("truncate", !value && "text-subtle")}>{value ?? "—"}</dd>
-                </div>
-              ))}
-            </dl>
-            <blockquote className="mt-4 rounded-xl border-l-2 border-lime-strong bg-background px-3.5 py-3 text-[13px] leading-relaxed">
-              {raw.message}
-            </blockquote>
-            <p className="mt-2 text-[11.5px] text-subtle">
-              via {SOURCE_META[raw.source].label} · {formatDateTime(raw.receivedAt)}
-            </p>
-          </>
-        )}
-      </CardContent>
+      {showJson ? (
+        <pre className="num max-h-80 overflow-auto p-3.5 text-[11px] leading-relaxed text-muted scrollbar-thin">{JSON.stringify(raw, null, 2)}</pre>
+      ) : (
+        <div className="p-3.5">
+          <p className="text-[13px] leading-relaxed whitespace-pre-line">{raw.message}</p>
+          <dl className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border bg-border text-[12px]">
+            {fields.map(([label, value]) => (
+              <div key={label} className="min-w-0 bg-surface px-2.5 py-1.5">
+                <dt className="text-[11px] text-subtle">{label}</dt>
+                <dd className={cn("truncate", !value && "text-subtle")}>{value ?? "Not given"}</dd>
+              </div>
+            ))}
+          </dl>
+          {raw.extra && Object.keys(raw.extra).length > 0 && <p className="mt-2 text-[11.5px] text-subtle">{Object.keys(raw.extra).length} extra field(s) kept. See JSON.</p>}
+          <p className="num mt-2.5 text-[11px] text-subtle">
+            {SOURCE_META[raw.source].label.toLowerCase()} · {formatDateTime(raw.receivedAt)}
+          </p>
+        </div>
+      )}
     </Card>
   );
 }
 
 /* ---------------------------------------------------------------- timeline */
-
-const TIMELINE_ICONS: Record<TimelineKind, LucideIcon> = {
-  received: Inbox,
-  qualified: Sparkles,
-  email_drafted: Mail,
-  email_sent: MailCheck,
-  slack_alert: Bell,
-  crm_deal: Briefcase,
-  sequence: ListChecks,
-  wait: Clock,
-  meeting_booked: CalendarCheck,
-  archived: Archive,
-  stage_changed: MoveRight,
-  won: Trophy,
-  lost: XCircle,
-};
 
 function TimelinePanel({ lead }: { lead: Lead }) {
   const [now] = useState(() => Date.now());
@@ -494,40 +408,34 @@ function TimelinePanel({ lead }: { lead: Lead }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <ListChecks className="size-4 text-moss" /> Automation timeline
-        </CardTitle>
-        <span className="text-[11.5px] text-subtle">{events.length} events</span>
+        <CardTitle>Timeline</CardTitle>
+        <span className="num text-[11px] text-subtle">{events.length} events</span>
       </CardHeader>
-      <CardContent>
-        <ol className="relative space-y-4 before:absolute before:bottom-2 before:left-[13px] before:top-2 before:w-px before:bg-border">
-          {events.map((event) => {
-            const Icon = TIMELINE_ICONS[event.kind];
-            const scheduled = new Date(event.at).getTime() > now;
-            return (
-              <li key={event.id} className="relative flex gap-3">
+      <ol className="py-1.5">
+        {events.map((event) => {
+          const scheduled = new Date(event.at).getTime() > now;
+          return (
+            <li key={event.id} className="grid grid-cols-[112px_12px_1fr] gap-2 px-3.5 py-1.5 text-[12.5px]">
+              <span className="num whitespace-nowrap pt-px text-[11px] text-subtle">{formatDateTime(event.at)}</span>
+              <span className="pt-1.5">
                 <span
                   className={cn(
-                    "relative z-10 grid size-7 shrink-0 place-items-center rounded-full border",
-                    event.actor === "ai" ? "border-lime-strong bg-lime text-lime-foreground" : "border-border bg-surface text-muted",
-                    scheduled && "border-dashed bg-background",
+                    "block size-1.5 rounded-full",
+                    scheduled ? "border border-subtle" : event.actor === "ai" ? "bg-accent" : event.actor === "user" ? "bg-foreground" : "bg-subtle",
                   )}
-                >
-                  <Icon className="size-3.5" />
+                />
+              </span>
+              <span className="min-w-0">
+                <span className="block">
+                  {event.title}
+                  {scheduled && <span className="ml-1.5 text-[11px] text-subtle">scheduled</span>}
                 </span>
-                <div className="min-w-0 pt-0.5">
-                  <p className="text-[13px] font-medium leading-tight">{event.title}</p>
-                  {event.detail && <p className="mt-0.5 truncate text-[12px] text-muted">{event.detail}</p>}
-                  <p className="mt-0.5 text-[11px] text-subtle">
-                    {scheduled ? "Scheduled · " : ""}
-                    {formatDateTime(event.at)} · {event.actor === "ai" ? "AI agent" : event.actor === "automation" ? "Automation" : "You"}
-                  </p>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      </CardContent>
+                {event.detail && <span className="block truncate text-[11.5px] text-subtle">{event.detail}</span>}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
     </Card>
   );
 }

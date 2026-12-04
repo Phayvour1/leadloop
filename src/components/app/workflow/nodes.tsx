@@ -62,11 +62,11 @@ export const ACTION_META: Record<ActionKind, { icon: LucideIcon; title: string }
 export function nodeVisual(config: WorkflowNodeConfig): { icon: LucideIcon; kindLabel: string; summary: string; tone: string } {
   switch (config.kind) {
     case "trigger":
-      return { icon: Inbox, kindLabel: "Trigger", summary: config.sources === "all" ? "Any source · form, email, CSV, webhook" : config.sources.join(", "), tone: "bg-[#121412] text-lime ring-1 ring-white/10" };
+      return { icon: Inbox, kindLabel: "Trigger", summary: config.sources === "all" ? "Any source · form, email, CSV, webhook" : config.sources.join(", "), tone: "bg-surface-3 text-foreground border border-border-strong" };
     case "qualify":
-      return { icon: Sparkles, kindLabel: "AI agent", summary: config.engine === "auto" ? "Claude · enrich + score vs ICP" : "Heuristic engine only", tone: "bg-lime text-lime-foreground" };
+      return { icon: Sparkles, kindLabel: "Qualify", summary: config.engine === "auto" ? "Claude if configured, else rules" : "Rules engine only", tone: "bg-accent-soft text-accent-ink border border-accent/30" };
     case "branch":
-      return { icon: GitBranch, kindLabel: "Branch", summary: `hot ≥ ${config.hotThreshold} · warm ≥ ${config.warmThreshold}`, tone: "bg-surface-2 text-foreground border border-border-strong" };
+      return { icon: GitBranch, kindLabel: "Branch", summary: `hot ${config.hotThreshold}+ · warm ${config.warmThreshold}+`, tone: "bg-surface-2 text-foreground border border-border-strong" };
     case "wait":
       return { icon: Clock, kindLabel: "Delay", summary: `${config.days} day${config.days === 1 ? "" : "s"}`, tone: "bg-surface-2 text-foreground border border-border-strong" };
     case "action": {
@@ -74,20 +74,20 @@ export function nodeVisual(config: WorkflowNodeConfig): { icon: LucideIcon; kind
       const summary =
         config.action === "send_email"
           ? config.mode === "review"
-            ? "AI draft · needs approval"
-            : "AI draft · sends automatically"
+            ? "Draft · needs approval"
+            : "Draft · sends automatically"
           : config.target ?? meta.title;
-      return { icon: meta.icon, kindLabel: meta.title, summary, tone: "bg-moss/12 text-moss border border-moss/20" };
+      return { icon: meta.icon, kindLabel: meta.title, summary, tone: "bg-positive/10 text-positive border border-positive/20" };
     }
   }
 }
 
 const STATUS_BADGE: Record<StepStatus, { icon: LucideIcon; className: string; label: string }> = {
-  done: { icon: Check, className: "bg-moss text-white", label: "Done" },
-  scheduled: { icon: Clock, className: "bg-cold text-white", label: "Scheduled" },
-  pending_review: { icon: UserRoundPen, className: "bg-warm text-white", label: "Awaiting review" },
+  done: { icon: Check, className: "bg-positive text-background", label: "Done" },
+  scheduled: { icon: Clock, className: "bg-cold text-background", label: "Scheduled" },
+  pending_review: { icon: UserRoundPen, className: "bg-warm text-background", label: "Awaiting review" },
   skipped: { icon: SkipForward, className: "bg-border-strong text-foreground", label: "Skipped" },
-  error: { icon: SkipForward, className: "bg-hot text-white", label: "Error" },
+  error: { icon: SkipForward, className: "bg-hot text-background", label: "Error" },
 };
 
 const TIER_HANDLES: Array<{ tier: Tier; left: string; label: string }> = [
@@ -105,9 +105,9 @@ export function StepNodeView({ data, selected }: NodeProps<StepNode>) {
   return (
     <div
       className={cn(
-        "relative w-[240px] rounded-2xl border bg-surface px-3.5 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all duration-300",
-        selected ? "border-ink ring-2 ring-ink/10" : "border-border-strong",
-        active && "border-lime-strong shadow-[0_0_0_4px_rgba(198,241,53,0.35),0_12px_32px_-12px_rgba(166,212,15,0.7)]",
+        "relative w-[232px] rounded-lg border bg-surface-2 px-3 py-2.5 transition-all duration-300",
+        selected ? "border-foreground/60" : "border-border-strong",
+        active && "border-accent shadow-[0_0_0_3px_rgba(139,123,255,0.25)]",
         runStatus === "skipped" && "opacity-60",
       )}
       data-testid={`node-${config.kind}`}
@@ -118,9 +118,9 @@ export function StepNodeView({ data, selected }: NodeProps<StepNode>) {
             initial={{ opacity: 0, y: 6, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.9 }}
-            className="absolute -top-3 left-3 z-10 inline-flex items-center gap-1 rounded-full bg-lime px-2 py-0.5 text-[10.5px] font-semibold text-lime-foreground shadow"
+            className="absolute -top-3 left-3 z-10 inline-flex items-center gap-1 rounded-sm bg-accent px-1.5 py-0.5 text-[10.5px] font-semibold text-[#0b0a14]"
           >
-            <span className="size-1.5 animate-pulse rounded-full bg-lime-foreground" />
+            <span className="size-1.5 animate-pulse rounded-full bg-[#0b0a14]" />
             {leadLabel}
           </motion.div>
         )}
@@ -129,12 +129,12 @@ export function StepNodeView({ data, selected }: NodeProps<StepNode>) {
       {config.kind !== "trigger" && <Handle type="target" position={Position.Top} />}
 
       <div className="flex items-center gap-2.5">
-        <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", visual.tone)}>
-          <Icon className="size-4" />
+        <span className={cn("grid size-7 shrink-0 place-items-center rounded-md", visual.tone)}>
+          <Icon className="size-3.5" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[10.5px] font-medium uppercase tracking-wider text-subtle">{visual.kindLabel}</p>
-          <p className="truncate text-[13.5px] font-semibold leading-tight">{config.label}</p>
+          <p className="text-[10.5px] text-subtle">{visual.kindLabel}</p>
+          <p className="truncate text-[13px] font-medium leading-tight">{config.label}</p>
         </div>
         {status && (
           <span className={cn("grid size-5 shrink-0 place-items-center rounded-full", status.className)} title={status.label}>
@@ -142,7 +142,7 @@ export function StepNodeView({ data, selected }: NodeProps<StepNode>) {
           </span>
         )}
       </div>
-      <p className="mt-2 truncate rounded-md bg-surface-2 px-2 py-1 font-mono text-[10.5px] text-muted">{visual.summary}</p>
+      <p className="num mt-2 truncate rounded-sm border border-border bg-background px-1.5 py-0.5 text-[10.5px] text-muted">{visual.summary}</p>
 
       {config.kind === "branch" ? (
         TIER_HANDLES.map((h) => (
@@ -161,7 +161,7 @@ export function StepNodeView({ data, selected }: NodeProps<StepNode>) {
 }
 
 export function FlowEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, markerEnd, selected }: EdgeProps<FlowEdge>) {
-  const [path, labelX, labelY] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 14 });
+  const [path, labelX, labelY] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 8 });
   const active = data?.active;
   const traversed = data?.traversed;
   return (
@@ -171,21 +171,21 @@ export function FlowEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePos
         path={path}
         markerEnd={markerEnd}
         style={{
-          stroke: active || traversed ? "var(--lime-strong)" : selected ? "var(--foreground)" : "var(--border-strong)",
-          strokeWidth: active ? 2.5 : 1.75,
+          stroke: active || traversed ? "var(--accent)" : selected ? "var(--foreground)" : "var(--border-strong)",
+          strokeWidth: active ? 2 : 1.25,
           strokeDasharray: active ? "6 4" : undefined,
           transition: "stroke 300ms",
         }}
       />
       {active && (
-        <circle r="6" fill="var(--lime)" stroke="var(--ink)" strokeWidth="2">
+        <circle r="4.5" fill="var(--accent)" stroke="var(--background)" strokeWidth="2">
           <animateMotion dur="0.85s" repeatCount="1" fill="freeze" path={path} />
         </circle>
       )}
       {selected && (
         <EdgeLabelRenderer>
           <div
-            className="nodrag nopan pointer-events-none absolute rounded bg-ink px-1.5 py-0.5 text-[10px] text-ink-foreground"
+            className="nodrag nopan pointer-events-none absolute rounded-sm bg-foreground px-1.5 py-0.5 text-[10px] text-background"
             style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
           >
             ⌫ to delete

@@ -197,9 +197,9 @@ function Builder({ initialGraph }: { initialGraph: WorkflowGraph }) {
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       setDirty(false);
-      toast.success("Workflow saved", { description: "New leads will follow this graph." });
+      toast.success("Routing saved", { description: "New leads follow this graph." });
     } catch (error) {
-      toast.error("Couldn't save workflow", { description: (error as Error).message });
+      toast.error("Couldn't save the routing", { description: (error as Error).message });
     } finally {
       setSaving(false);
     }
@@ -237,7 +237,7 @@ function Builder({ initialGraph }: { initialGraph: WorkflowGraph }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ graph: toGraph(initialGraph, nodes, edges), sampleTier }),
       });
-      if (!response.ok) throw new Error(response.status === 429 ? "Rate limit reached — try again in a few minutes." : `HTTP ${response.status}`);
+      if (!response.ok) throw new Error(response.status === 429 ? "Rate limit reached. Try again in a few minutes." : `HTTP ${response.status}`);
       const { run } = (await response.json()) as { run: WorkflowRun };
       if (token !== runToken.current) return;
       setRunLead(run.lead);
@@ -269,7 +269,7 @@ function Builder({ initialGraph }: { initialGraph: WorkflowGraph }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-surface/60 px-3 py-2 lg:col-span-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2 lg:px-5">
         <div className="flex flex-wrap items-center gap-2 ">
               <div className="relative">
                 <Button variant="outline" size="sm" onClick={() => setAddOpen((v) => !v)} aria-expanded={addOpen}>
@@ -281,13 +281,13 @@ function Builder({ initialGraph }: { initialGraph: WorkflowGraph }) {
                       initial={{ opacity: 0, y: -4 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -4 }}
-                      className="absolute left-0 top-10 z-20 w-52 rounded-xl border border-border bg-surface p-1 shadow-xl"
+                      className="absolute left-0 top-9 z-20 w-52 rounded-md border border-border-strong bg-raised p-1 shadow-2xl"
                     >
                       {NEW_NODE_TEMPLATES.map((t) => {
                         const Icon = nodeVisual(t.config).icon;
                         return (
-                          <button key={t.key} onClick={() => addNode(t.config)} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] hover:bg-surface-2">
-                            <Icon className="size-3.5 text-moss" /> {t.label}
+                          <button key={t.key} onClick={() => addNode(t.config)} className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-[12.5px] hover:bg-surface-3">
+                            <Icon className="size-3.5 text-subtle" /> {t.label}
                           </button>
                         );
                       })}
@@ -295,7 +295,7 @@ function Builder({ initialGraph }: { initialGraph: WorkflowGraph }) {
                   )}
                 </AnimatePresence>
               </div>
-              <Button variant="ghost" size="sm" onClick={resetToDefault} title="Restore the default workflow">
+              <Button variant="ghost" size="sm" onClick={resetToDefault} title="Restore the default routing">
                 <RotateCcw /> Reset
               </Button>
               <Button variant={dirty ? "primary" : "outline"} size="sm" onClick={save} disabled={saving || !dirty}>
@@ -304,20 +304,20 @@ function Builder({ initialGraph }: { initialGraph: WorkflowGraph }) {
             </div>
         <div className="ml-auto">
         <div className="flex items-center gap-2 ">
-              <Select value={sampleTier} onChange={(e) => setSampleTier(e.target.value as Tier | "random")} className="h-8 w-[150px] text-[13px]" aria-label="Sample lead for test run">
-                <option value="hot">Sample: hot lead</option>
-                <option value="warm">Sample: warm lead</option>
-                <option value="cold">Sample: cold lead</option>
-                <option value="random">Sample: random</option>
+              <Select value={sampleTier} onChange={(e) => setSampleTier(e.target.value as Tier | "random")} className="h-7 w-[150px] text-[12.5px]" aria-label="Test lead for the run">
+                <option value="hot">Test lead: hot</option>
+                <option value="warm">Test lead: warm</option>
+                <option value="cold">Test lead: cold</option>
+                <option value="random">Test lead: random</option>
               </Select>
-              <Button variant="lime" size="sm" onClick={testRun} disabled={running} data-testid="test-run">
+              <Button size="sm" onClick={testRun} disabled={running} data-testid="test-run">
                 {running ? <Loader2 className="animate-spin" /> : <Play />} Test run
               </Button>
             </div>
         </div>
       </div>
     <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-      <div className="relative h-[620px] min-w-0 flex-1 border-b border-border lg:h-auto lg:border-b-0 lg:border-r">
+      <div className="relative h-[560px] min-w-0 flex-1 border-b border-border bg-background lg:h-auto lg:border-b-0 lg:border-r">
         <ReactFlow<StepNode, FlowEdge>
           nodes={displayNodes}
           edges={displayEdges}
@@ -345,34 +345,34 @@ function Builder({ initialGraph }: { initialGraph: WorkflowGraph }) {
           proOptions={{ hideAttribution: true }}
           deleteKeyCode={["Backspace", "Delete"]}
         >
-          <Background variant={BackgroundVariant.Dots} gap={18} size={1.2} color="var(--border-strong)" />
+          <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#26262d" />
           <Controls showInteractive={false} position="bottom-right" />
 
         </ReactFlow>
       </div>
 
-      <aside className="flex w-full shrink-0 flex-col bg-surface/50 lg:w-[360px]">
+      <aside className="flex w-full shrink-0 flex-col bg-surface lg:w-[340px]">
         <Tabs value={tab} onValueChange={(v) => setTab(v as "inspector" | "log")} className="flex min-h-0 flex-1 flex-col">
-          <div className="border-b border-border p-3">
+          <div className="border-b border-border p-2">
             <TabsList className="w-full">
               <TabsTrigger value="inspector" className="flex-1">
                 Inspector
               </TabsTrigger>
               <TabsTrigger value="log" className="flex-1">
-                Run log {log.length > 0 && <span className="rounded-full bg-lime px-1.5 text-[10px] text-lime-foreground">{log.length}</span>}
+                Run log {log.length > 0 && <span className="num text-[10.5px] text-subtle">{log.length}</span>}
               </TabsTrigger>
             </TabsList>
           </div>
           {runLead && (
             <div className="border-b border-border p-3" data-testid="run-lead">
-              <p className="mb-1.5 flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-subtle">
+              <p className="mb-1.5 flex items-center gap-2 text-[11px] text-subtle">
                 <span className="relative flex size-2">
-                  {running && <span className="absolute inline-flex size-full animate-ping rounded-full bg-lime-strong opacity-75" />}
-                  <span className="relative inline-flex size-2 rounded-full bg-lime-strong" />
+                  {running && <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-75" />}
+                  <span className="relative inline-flex size-2 rounded-full bg-accent" />
                 </span>
-                {running ? "Test run in progress" : "Test run complete"} · sample lead
+                {running ? "Test run in progress" : "Test run complete"} · nothing saved
               </p>
-              <div className="rounded-xl border border-border bg-surface p-3">
+              <div className="rounded-md border border-border bg-surface-2 p-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <p className="min-w-0 truncate text-[13px] font-semibold">
                     {runLead.raw.name}
@@ -381,7 +381,7 @@ function Builder({ initialGraph }: { initialGraph: WorkflowGraph }) {
                   {revealedScore && runLead.qualification && (
                     <span className="flex shrink-0 items-center gap-1.5">
                       <TierChip tier={runLead.qualification.tier} />
-                      <span className="font-display text-lg font-semibold leading-none tabular-nums">{runLead.qualification.score}</span>
+                      <span className="num text-[16px] leading-none">{runLead.qualification.score}</span>
                     </span>
                   )}
                 </div>
@@ -432,12 +432,12 @@ function Inspector({
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-3">
-        <span className={cn("grid size-10 place-items-center rounded-xl", visual.tone)}>
-          <Icon className="size-5" />
+        <span className={cn("grid size-8 place-items-center rounded-md", visual.tone)}>
+          <Icon className="size-4" />
         </span>
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-wider text-subtle">{visual.kindLabel}</p>
-          <p className="text-[15px] font-semibold">{config.label}</p>
+          <p className="text-[11px] text-subtle">{visual.kindLabel}</p>
+          <p className="text-[14px] font-semibold">{config.label}</p>
         </div>
       </div>
 
@@ -451,11 +451,11 @@ function Inspector({
             {LEAD_SOURCES.map((source) => {
               const checked = config.sources === "all" || config.sources.includes(source);
               return (
-                <label key={source} className="flex items-center gap-2 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[12.5px]">
+                <label key={source} className="flex items-center gap-2 rounded-md border border-border bg-surface-2 px-2 py-1.5 text-[12px]">
                   <input
                     type="checkbox"
                     checked={checked}
-                    className="accent-[var(--moss)]"
+                    className="accent-[var(--accent)]"
                     onChange={() => {
                       const current = config.sources === "all" ? [...LEAD_SOURCES] : config.sources;
                       const next = checked ? current.filter((s) => s !== source) : [...current, source];
@@ -471,10 +471,10 @@ function Inspector({
       )}
 
       {config.kind === "qualify" && (
-        <Field label="Scoring engine" hint="Auto uses Claude when ANTHROPIC_API_KEY is set and falls back to the heuristic engine otherwise.">
+        <Field label="Scoring engine" hint="Auto uses Claude when an Anthropic key is configured and the rules engine otherwise. Rules only never calls an outside model.">
           <Select value={config.engine} onChange={(e) => onChange({ engine: e.target.value as "auto" | "heuristic" })}>
-            <option value="auto">Auto — Claude with fallback</option>
-            <option value="heuristic">Heuristic only (no API cost)</option>
+            <option value="auto">Auto: Claude, falling back to rules</option>
+            <option value="heuristic">Rules engine only</option>
           </Select>
         </Field>
       )}
@@ -484,10 +484,10 @@ function Inspector({
           <Field label={`Hot threshold · ${config.hotThreshold}`} hint="Scores at or above this go down the hot path.">
             <Slider value={[config.hotThreshold]} min={config.warmThreshold + 1} max={100} step={1} onValueChange={([v]) => onChange({ hotThreshold: v })} />
           </Field>
-          <Field label={`Warm threshold · ${config.warmThreshold}`} hint="Between warm and hot → warm path. Below → cold.">
+          <Field label={`Warm threshold · ${config.warmThreshold}`} hint="Between warm and hot takes the warm path. Below warm takes the cold path.">
             <Slider value={[config.warmThreshold]} min={0} max={config.hotThreshold - 1} step={1} onValueChange={([v]) => onChange({ warmThreshold: v })} />
           </Field>
-          <div className="flex h-2 overflow-hidden rounded-full">
+          <div className="flex h-1.5 overflow-hidden rounded-full">
             <div style={{ width: `${config.warmThreshold}%`, background: "var(--cold)" }} />
             <div style={{ width: `${config.hotThreshold - config.warmThreshold}%`, background: "var(--warm)" }} />
             <div className="flex-1" style={{ background: "var(--hot)" }} />
@@ -496,7 +496,7 @@ function Inspector({
       )}
 
       {config.kind === "wait" && (
-        <Field label="Delay (days)" hint="Later steps are queued and run after the delay.">
+        <Field label="Delay (days)" hint="Steps after this are scheduled for after the delay and shown as scheduled on the timeline.">
           <Input type="number" min={0} max={60} value={config.days} onChange={(e) => onChange({ days: Math.max(0, Math.min(60, Number(e.target.value) || 0)) })} />
         </Field>
       )}
@@ -520,12 +520,12 @@ function Inspector({
                     key={mode}
                     onClick={() => onChange({ mode })}
                     className={cn(
-                      "rounded-lg border px-3 py-2 text-left text-[12.5px] transition",
-                      (config.mode ?? "auto") === mode ? "border-ink bg-ink text-ink-foreground" : "border-border bg-surface hover:bg-surface-2",
+                      "rounded-md border px-2.5 py-2 text-left text-[12px] transition",
+                      (config.mode ?? "auto") === mode ? "border-accent/50 bg-accent-soft text-accent-ink" : "border-border bg-surface-2 hover:bg-surface-3",
                     )}
                   >
                     <span className="block font-semibold">{mode === "review" ? "Needs approval" : "Send automatically"}</span>
-                    <span className="opacity-70">{mode === "review" ? "Draft waits in lead view" : "Sent within seconds"}</span>
+                    <span className="opacity-70">{mode === "review" ? "Draft waits on the lead" : "Marked sent right away"}</span>
                   </button>
                 ))}
               </div>
@@ -575,8 +575,8 @@ function RunLog({ log, running, onStart }: { log: LogEntry[]; running: boolean; 
         <div>
           <Play className="mx-auto size-6 text-subtle" />
           <p className="mt-2 text-[13px] font-medium">No test run yet</p>
-          <p className="mt-1 text-[12.5px] text-muted">Runs the current (unsaved) graph against a sample lead. Nothing is persisted.</p>
-          <Button variant="lime" size="sm" className="mt-3" onClick={onStart}>
+          <p className="mt-1 text-[12.5px] text-muted">Runs the current graph, saved or not, against a generated lead. Nothing is stored.</p>
+          <Button size="sm" className="mt-3" onClick={onStart}>
             <Play /> Start test run
           </Button>
         </div>
@@ -593,33 +593,33 @@ function RunLog({ log, running, onStart }: { log: LogEntry[]; running: boolean; 
               key={entry.key}
               initial={{ opacity: 0, x: 12 }}
               animate={{ opacity: 1, x: 0 }}
-              className="rounded-xl border border-border bg-surface p-3"
+              className="rounded-md border border-border bg-surface-2 p-2.5"
             >
               <div className="flex items-center gap-2">
                 <span
                   className={cn(
-                    "grid size-5 place-items-center rounded-full text-white",
-                    entry.status === "done" && "bg-moss",
+                    "grid size-4 place-items-center rounded-full text-background",
+                    entry.status === "done" && "bg-positive",
                     entry.status === "scheduled" && "bg-cold",
                     entry.status === "pending_review" && "bg-warm",
                     (entry.status === "skipped" || entry.status === "error") && "bg-border-strong",
                   )}
                 >
-                  <Icon className="size-3" strokeWidth={3} />
+                  <Icon className="size-2.5" strokeWidth={3} />
                 </span>
-                <span className="text-[13px] font-semibold">{entry.label}</span>
-                <span className="ml-auto font-mono text-[10.5px] text-subtle">
+                <span className="text-[12.5px] font-medium">{entry.label}</span>
+                <span className="num ml-auto text-[10.5px] text-subtle">
                   {entry.offsetMinutes > 0 ? `+${Math.round(entry.offsetMinutes / 1440)}d` : `${entry.durationMs}ms`}
                 </span>
               </div>
-              <p className="mt-1.5 pl-7 text-[12.5px] leading-snug text-muted">{entry.message}</p>
+              <p className="mt-1 pl-6 text-[12px] leading-snug text-muted">{entry.message}</p>
             </motion.li>
           );
         })}
       </AnimatePresence>
       {running && (
         <li className="flex items-center gap-2 px-1 py-2 text-[12.5px] text-muted">
-          <Loader2 className="size-3.5 animate-spin" /> Executing…
+          <Loader2 className="size-3.5 animate-spin" /> Running
         </li>
       )}
     </ol>

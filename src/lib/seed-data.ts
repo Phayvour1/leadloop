@@ -1,7 +1,7 @@
 import type { LeadSource, LeadStage } from "@/lib/types";
 
 /**
- * ~40 fictional inbound leads for the demo company "Northwind Studio".
+ * About 40 invented inbound leads for the sample workspace, "Northwind Studio".
  * Every person, company and email address here is invented.
  */
 export interface SeedLead {

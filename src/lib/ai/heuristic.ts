@@ -12,8 +12,8 @@ import { clamp } from "@/lib/utils";
 /**
  * Deterministic, dependency-free lead scorer.
  *
- * Used when no ANTHROPIC_API_KEY is configured (demo mode), as a fallback when
- * the API call fails, and to seed the demo data. Same input → same output.
+ * Used when no ANTHROPIC_API_KEY is configured, as a fallback when the API
+ * call fails, and to seed the sample workspace. Same input, same output.
  */
 
 export const HEURISTIC_MODEL = "leadloop-heuristic-v1";
@@ -108,21 +108,37 @@ export function parseBudget(text: string): number | null {
   return amounts.length ? Math.max(...amounts) : null;
 }
 
-function scoreBudget(raw: RawSubmission, text: string) {
+/** Entry and premium price points, read from the offer text ("from $8,000 ... from $15,000"). */
+export function pricePoints(offer: string) {
+  const amounts: number[] = [];
+  const re = /[$£€]\s?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s?(k|K)?/g;
+  for (const [, num, k] of offer.matchAll(re)) {
+    const value = Number(num.replace(/,/g, "")) * (k ? 1000 : 1);
+    if (value >= 100) amounts.push(value);
+  }
+  const floor = amounts.length ? Math.min(...amounts) : 8000;
+  const premium = amounts.length > 1 ? Math.max(...amounts) : floor * 2;
+  return { floor, premium };
+}
+
+const money = (n: number) => (n >= 1000 ? `$${Math.round(n / 100) / 10}k`.replace(".0k", "k") : `$${n}`);
+
+function scoreBudget(raw: RawSubmission, text: string, offer: string) {
+  const { floor, premium } = pricePoints(offer);
   const amount = parseBudget(`${raw.budget ?? ""} ${raw.message}`);
   if (amount !== null) {
-    const label = `$${Math.round(amount / 1000)}k`;
-    if (amount >= 25000) return { score: 10, signal: `${label} stated`, reason: `${label} budget comfortably covers website + brand.` };
-    if (amount >= 15000) return { score: 9, signal: `${label} stated`, reason: `${label} budget covers the website + brand package.` };
-    if (amount >= 10000) return { score: 7, signal: `${label} stated`, reason: `${label} fits the website package; brand work would be tight.` };
-    if (amount >= 8000) return { score: 6, signal: `${label} stated`, reason: `${label} meets our $8k website minimum.` };
-    if (amount >= 4000) return { score: 3, signal: `${label} stated`, reason: `${label} is below the $8k entry package.` };
-    return { score: 1, signal: `${label} stated`, reason: `${label} is well below our minimum engagement.` };
+    const label = money(amount);
+    if (amount >= premium * 1.6) return { score: 10, signal: `${label} stated`, reason: `${label} comfortably covers the ${money(premium)} package.` };
+    if (amount >= premium) return { score: 9, signal: `${label} stated`, reason: `${label} covers the ${money(premium)} package.` };
+    if (amount >= floor * 1.25) return { score: 7, signal: `${label} stated`, reason: `${label} fits the entry package; the larger one would be tight.` };
+    if (amount >= floor) return { score: 6, signal: `${label} stated`, reason: `${label} meets the ${money(floor)} minimum.` };
+    if (amount >= floor * 0.5) return { score: 3, signal: `${label} stated`, reason: `${label} is below the ${money(floor)} entry price.` };
+    return { score: 1, signal: `${label} stated`, reason: `${label} is well below the minimum engagement.` };
   }
   if (/(no budget|tiny budget|small budget|cheap|lowest price|for free|unpaid)/.test(text))
     return { score: 1, signal: "Very low / none", reason: "Signals a minimal or no budget." };
   if (/(series [abc]|raised|funded|seed round|investors)/.test(text))
-    return { score: 7, signal: "Implied (funded)", reason: "Recently funded — budget likely available but unstated." };
+    return { score: 7, signal: "Implied (funded)", reason: "Recently funded. Budget likely available but unstated." };
   if (/(flexible|depends|open to|whatever it takes)/.test(text))
     return { score: 6, signal: "Flexible", reason: "Budget described as flexible; needs confirming on a call." };
   return { score: 4, signal: "Not stated", reason: "No budget mentioned." };
@@ -136,13 +152,13 @@ function scoreTimeline(raw: RawSubmission, text: string) {
     return { score: 10, signal: "ASAP", reason: "Wants to start immediately." };
   const weeks = t.match(/(\d+)\s*(?:-\s*\d+\s*)?weeks?/);
   if (weeks && Number(weeks[1]) <= 12)
-    return { score: 9, signal: `${weeks[1]} weeks`, reason: `Target of ~${weeks[1]} weeks is within our window.` };
+    return { score: 9, signal: `${weeks[1]} weeks`, reason: `A target of about ${weeks[1]} weeks is inside the window.` };
   if (/(next month|within (a|one|two|2|3|three) months?|1-3 months|q1|q2|before (spring|summer)|by (january|february|march|april|may|june))/.test(t))
     return { score: 8, signal: "1–3 months", reason: "Timeline inside the next quarter." };
   if (/(next quarter|3-6 months|this year|later this year|q3|q4)/.test(t))
     return { score: 5, signal: "3–6 months", reason: "Timeline is a quarter or two out." };
   if (/(next year|no rush|someday|eventually|just exploring|just researching|not sure when)/.test(t))
-    return { score: 2, signal: "No near-term date", reason: "No near-term timeline — exploratory." };
+    return { score: 2, signal: "No near-term date", reason: "No near-term timeline. Exploratory." };
   return { score: 4, signal: "Not stated", reason: "Timeline not mentioned." };
 }
 
@@ -180,21 +196,21 @@ function scoreCompany(raw: RawSubmission, text: string) {
     text.match(/(\d{1,3}(?:,\d{3})*|\d+)\s*(?:-|to)?\s*(?:\d+\s*)?(?:people|employees|staff|person team|strong|of us)/);
   if (stated) {
     const n = Number(stated[1].replace(/,/g, ""));
-    if (n >= 10 && n <= 200) return { score: 10, size: `~${n} employees (stated)`, reason: `${n} people — right in our 5–200 sweet spot.` };
-    if (n >= 5 && n < 10) return { score: 7, size: `~${n} employees (stated)`, reason: `${n} people — small but within range.` };
-    if (n > 200 && n <= 1000) return { score: 6, size: `~${n} employees (stated)`, reason: `${n} people — larger than typical, procurement may be slow.` };
-    if (n > 1000) return { score: 4, size: `${n}+ employees (stated)`, reason: "Enterprise-sized; usually needs a bigger agency." };
-    return { score: 4, size: `${n} employee${n === 1 ? "" : "s"} (stated)`, reason: "Very small team — budget often limited." };
+    if (n >= 10 && n <= 200) return { score: 10, size: `~${n} employees (stated)`, reason: `${n} people, inside the 5 to 200 range.` };
+    if (n >= 5 && n < 10) return { score: 7, size: `~${n} employees (stated)`, reason: `${n} people. Small, but within range.` };
+    if (n > 200 && n <= 1000) return { score: 6, size: `~${n} employees (stated)`, reason: `${n} people. Larger than typical; procurement may be slow.` };
+    if (n > 1000) return { score: 4, size: `${n}+ employees (stated)`, reason: "Enterprise-sized. Usually wants a bigger supplier." };
+    return { score: 4, size: `${n} employee${n === 1 ? "" : "s"} (stated)`, reason: "Very small team. Budget is often limited." };
   }
   if (/(solo|freelancer|just me|side project|my own|personal (site|website|brand|blog)|hobby)/.test(text))
     return { score: 2, size: "1 (solo)", reason: "Solo founder or personal project." };
-  if (/(series b|series c)/.test(text)) return { score: 9, size: "50–200 (inferred)", reason: "Series B+ suggests 50–200 staff." };
-  if (/(series a|seed|raised|funded|startup)/.test(text)) return { score: 8, size: "10–50 (inferred)", reason: "Funded startup, likely 10–50 people." };
+  if (/(series b|series c)/.test(text)) return { score: 9, size: "50–200 (inferred)", reason: "Series B or later suggests 50 to 200 staff." };
+  if (/(series a|seed|raised|funded|startup)/.test(text)) return { score: 8, size: "10–50 (inferred)", reason: "Funded startup, likely 10 to 50 people." };
   if (/(enterprise|fortune 500|global|multinational)/.test(text))
-    return { score: 4, size: "1,000+ (inferred)", reason: "Enterprise signals — outside our core fit." };
+    return { score: 4, size: "1,000+ (inferred)", reason: "Enterprise signals. Outside the core fit." };
   if (raw.company && raw.email && !/@(gmail|yahoo|hotmail|outlook|icloud|proton)\./.test(raw.email))
-    return { score: 6, size: "Unknown — company domain", reason: "Uses a company domain; size unknown." };
-  return { score: 3, size: "Unknown — personal email", reason: "Personal email address and no company details." };
+    return { score: 6, size: "Unknown (company domain)", reason: "Uses a company domain. Size unknown." };
+  return { score: 3, size: "Unknown (personal email)", reason: "Personal email address and no company details." };
 }
 
 /* ---------- industry ---------- */
@@ -205,7 +221,7 @@ function scoreIndustry(text: string) {
       return {
         score: entry.fit,
         industry: entry.industry,
-        reason: entry.fit >= 9 ? `${entry.industry} is a core vertical for us.` : `${entry.industry} is outside our core verticals.`,
+        reason: entry.fit >= 9 ? `${entry.industry} is a core vertical.` : `${entry.industry} is outside the core verticals.`,
       };
     }
   }
@@ -252,7 +268,7 @@ export function tierFor(score: number, icp: Pick<IcpProfile, "hotThreshold" | "w
 }
 
 function nextActionFor(tier: Tier): Qualification["nextAction"] {
-  if (tier === "hot") return { type: "book_call", label: "Send booking link and alert #sales-hot" };
+  if (tier === "hot") return { type: "book_call", label: "Send booking link and alert the team" };
   if (tier === "warm") return { type: "nurture", label: "Personal reply, then 3-email nurture sequence" };
   return { type: "archive", label: "Polite reply and archive" };
 }
@@ -262,7 +278,7 @@ export function heuristicQualify(raw: RawSubmission, icp: IcpProfile): Qualifica
   const started = Date.now();
   const text = textOf(raw);
 
-  const budget = scoreBudget(raw, text);
+  const budget = scoreBudget(raw, text, icp.offer);
   const timeline = scoreTimeline(raw, text);
   const intent = scoreIntent(text);
   const company = scoreCompany(raw, text);
@@ -329,7 +345,7 @@ export function heuristicQualify(raw: RawSubmission, icp: IcpProfile): Qualifica
 
 function summarise(tier: Tier, criteria: CriterionScore[], enrichment: Enrichment): string {
   if (enrichment.projectType === "Not a project enquiry") {
-    return "Not a buyer — looks like a job, vendor or spam enquiry.";
+    return "Not a buyer. Reads like a job, vendor or spam enquiry.";
   }
   const sorted = [...criteria].sort((a, b) => b.score * b.weight - a.score * a.weight);
   const best = sorted[0];
@@ -339,9 +355,9 @@ function summarise(tier: Tier, criteria: CriterionScore[], enrichment: Enrichmen
   if (enrichment.timelineSignal !== "Not stated") pieces.push(timelineAdjective(enrichment.timelineSignal));
   if (enrichment.industry !== "Unclear") pieces.push(enrichment.industry);
   const lead = pieces.length ? pieces.join(", ") : enrichment.projectType;
-  if (tier === "hot") return `${capitalise(lead)} — strong ${best.label.toLowerCase()}.`;
+  if (tier === "hot") return `${capitalise(lead)}. Strong ${best.label.toLowerCase()}.`;
   if (tier === "warm") return `${capitalise(lead)}; ${worst.label.toLowerCase()} needs confirming.`;
-  return `${capitalise(lead)} — weak ${worst.label.toLowerCase()}.`;
+  return `${capitalise(lead)}. Weak ${worst.label.toLowerCase()}.`;
 }
 
 /** "6 weeks" → "6-week timeline", "ASAP" → "ASAP start", "No near-term date" → "no near-term date". */

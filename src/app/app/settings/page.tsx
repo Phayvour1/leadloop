@@ -1,27 +1,28 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { SettingsForm } from "@/components/app/settings-form";
 import { PageHeader } from "@/components/app/topbar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getRepositories } from "@/lib/repo";
+import { getSession } from "@/lib/auth/session";
+import { inboundUrlFor } from "@/lib/inbound-url";
+import { getRepository } from "@/lib/repo";
 
-export const metadata: Metadata = { title: "Inbox & settings" };
+export const metadata: Metadata = { title: "Settings" };
 
 async function SettingsData() {
-  const requestHeaders = await headers();
-  const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "localhost:3000";
-  const protocol = requestHeaders.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  const settings = await getRepositories().settings.get();
-  return <SettingsForm initialSettings={settings} webhookUrl={`${protocol}://${host}/api/leads`} />;
+  const session = await getSession();
+  if (!session) redirect("/login");
+  const settings = await getRepository(session.workspace).getSettings();
+  return <SettingsForm initialSettings={settings} inboundUrl={await inboundUrlFor(session.workspace)} />;
 }
 
 export default function SettingsPage() {
   return (
     <>
-      <PageHeader title="Inbox & settings" description="Ideal customer profile, reply tone, integrations and the inbound webhook." />
-      <Suspense fallback={<Skeleton className="m-5 h-[700px] rounded-2xl lg:m-8" />}>
+      <PageHeader title="Settings" description="Scoring profile, reply tone and the inbound URL." simulate={false} />
+      <Suspense fallback={<Skeleton className="m-4 h-[640px]" />}>
         <SettingsData />
       </Suspense>
     </>

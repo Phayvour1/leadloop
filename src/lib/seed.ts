@@ -1,6 +1,9 @@
 import { heuristicQualify, parseBudget } from "@/lib/ai/heuristic";
 import { templateDraft } from "@/lib/ai/templates";
-import { DEFAULT_SETTINGS } from "@/lib/defaults";
+import { SAMPLE_SETTINGS, starterSettings } from "@/lib/defaults";
+import type { WorkspaceData } from "@/lib/repo/types";
+import { DATA_VERSION } from "@/lib/repo/workspace-repository";
+import { DEFAULT_WORKFLOW } from "@/lib/workflow/default-workflow";
 import { SEED_LEADS, type SeedLead } from "@/lib/seed-data";
 import type { Lead, TimelineEvent } from "@/lib/types";
 
@@ -42,7 +45,7 @@ function buildLead(seed: SeedLead, index: number, now: number): Lead {
   };
 
   const qualification = {
-    ...heuristicQualify(raw, DEFAULT_SETTINGS.icp),
+    ...heuristicQualify(raw, SAMPLE_SETTINGS.icp),
     qualifiedAt: at(0.3),
     latencyMs: 900 + Math.round(random() * 2200),
   };
@@ -69,18 +72,18 @@ function buildLead(seed: SeedLead, index: number, now: number): Lead {
     {
       at: at(0.3),
       kind: "qualified",
-      title: `AI scored ${qualification.score} · ${qualification.tier}`,
+      title: `Scored ${qualification.score} · ${qualification.tier}`,
       detail: qualification.summary,
       actor: "ai",
     },
   ];
 
   if (!isNew) {
-    lead.draft = { ...templateDraft(lead, DEFAULT_SETTINGS), updatedAt: at(0.5) };
+    lead.draft = { ...templateDraft(lead, SAMPLE_SETTINGS), updatedAt: at(0.5) };
     events.push({ at: at(0.5), kind: "email_drafted", title: "Reply drafted", detail: lead.draft.subject, actor: "ai" });
 
     if (qualification.tier === "hot") {
-      events.push({ at: at(0.6), kind: "slack_alert", title: "Slack alert posted to #sales-hot", actor: "automation" });
+      events.push({ at: at(0.6), kind: "slack_alert", title: "Slack alert for #sales-hot", actor: "automation" });
     }
   }
 
@@ -92,7 +95,7 @@ function buildLead(seed: SeedLead, index: number, now: number): Lead {
     events.push({
       at: at(responseMinutes),
       kind: "email_sent",
-      title: qualification.tier === "hot" ? "Reply approved & sent" : "Reply sent automatically",
+      title: qualification.tier === "hot" ? "Reply approved" : "Auto-reply marked sent",
       detail: lead.draft.subject,
       actor: qualification.tier === "hot" ? "user" : "automation",
     });
@@ -109,7 +112,7 @@ function buildLead(seed: SeedLead, index: number, now: number): Lead {
   const budget = parseBudget(`${seed.budget ?? ""} ${seed.message}`);
   if (reached(seed.stage, "meeting") || seed.stage === "won") {
     lead.dealValue = budget ?? 15000;
-    events.push({ at: at(60 * (2 + random() * 20)), kind: "crm_deal", title: "Deal created in HubSpot", detail: `Discovery · $${Math.round(lead.dealValue / 1000)}k`, actor: "automation" });
+    events.push({ at: at(60 * (2 + random() * 20)), kind: "crm_deal", title: "Deal logged for HubSpot", detail: `Discovery · $${Math.round(lead.dealValue / 1000)}k`, actor: "automation" });
     events.push({ at: at(60 * (24 + random() * 24)), kind: "meeting_booked", title: "Discovery call booked via Calendly", actor: "automation" });
   }
   if (seed.stage === "won") {
@@ -126,7 +129,30 @@ function buildLead(seed: SeedLead, index: number, now: number): Lead {
   return lead;
 }
 
-/** Build the full demo dataset relative to `now`. */
+/** Build the sample dataset relative to `now`. */
 export function buildSeedLeads(now: number = Date.now()): Lead[] {
   return SEED_LEADS.map((seed, index) => buildLead(seed, index, now));
+}
+
+/* ---------- workspace starting states ---------- */
+
+
+/** A visitor's private copy of the sample agency: 40 leads, its scoring profile and routing. */
+export function sampleWorkspaceData(now: number = Date.now()): WorkspaceData {
+  return {
+    version: DATA_VERSION,
+    leads: buildSeedLeads(now),
+    settings: structuredClone(SAMPLE_SETTINGS),
+    workflow: { ...structuredClone(DEFAULT_WORKFLOW), updatedAt: new Date(now).toISOString() },
+  };
+}
+
+/** A new account: no leads, a starter profile in the company's name, the default routing. */
+export function starterWorkspaceData(company?: string): WorkspaceData {
+  return {
+    version: DATA_VERSION,
+    leads: [],
+    settings: starterSettings(company),
+    workflow: { ...structuredClone(DEFAULT_WORKFLOW), updatedAt: new Date().toISOString() },
+  };
 }

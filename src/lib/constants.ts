@@ -2,7 +2,7 @@ import type { IntegrationId, LeadSource, LeadStage, Tier } from "@/lib/types";
 
 export const STAGE_META: Record<LeadStage, { label: string; description: string }> = {
   new: { label: "New", description: "Arrived, awaiting qualification" },
-  qualified: { label: "Qualified", description: "Scored — reply drafted for review" },
+  qualified: { label: "Qualified", description: "Scored, reply drafted for review" },
   contacted: { label: "Contacted", description: "First reply sent" },
   meeting: { label: "Meeting booked", description: "Discovery call on the calendar" },
   won: { label: "Won", description: "Signed" },
@@ -29,15 +29,14 @@ export const INTEGRATION_META: Record<
   IntegrationId,
   { name: string; category: string; description: string }
 > = {
-  hubspot: { name: "HubSpot", category: "CRM", description: "Create deals and contacts for qualified leads." },
+  hubspot: { name: "HubSpot", category: "CRM", description: "Create a deal for qualified leads." },
   pipedrive: { name: "Pipedrive", category: "CRM", description: "Push deals into a pipeline stage of your choice." },
-  gmail: { name: "Gmail", category: "Email", description: "Send replies from your own inbox and read inbound enquiries." },
-  slack: { name: "Slack", category: "Alerts", description: "Post hot-lead alerts with score and reason to a channel." },
-  calendly: { name: "Calendly", category: "Scheduling", description: "Insert booking links and detect booked meetings." },
-  zapier: { name: "Zapier", category: "Automation", description: "Send leads in from any of 7,000+ apps via a Zap." },
-  n8n: { name: "n8n", category: "Automation", description: "Self-hosted workflows — POST to the Leadloop webhook." },
-  make: { name: "Make", category: "Automation", description: "Use an HTTP module to forward scenario data." },
-  typeform: { name: "Typeform", category: "Forms", description: "Map form answers to lead fields automatically." },
+  gmail: { name: "Gmail", category: "Email", description: "Send approved replies from your own inbox." },
+  slack: { name: "Slack", category: "Alerts", description: "Alert a channel when a hot lead arrives." },
+  calendly: { name: "Calendly", category: "Scheduling", description: "Put your booking link in replies." },
+  zapier: { name: "Zapier", category: "Automation", description: "Forward leads from any Zap to your inbound URL." },
+  n8n: { name: "n8n", category: "Automation", description: "Self-hosted workflows that POST to your inbound URL." },
+  make: { name: "Make", category: "Automation", description: "Forward scenario data with an HTTP module." },
+  typeform: { name: "Typeform", category: "Forms", description: "Point a webhook at your inbound URL." },
 };
 
-export const DEMO_COMPANY = "Northwind Studio";

@@ -1,7 +1,7 @@
 import type { Settings } from "@/lib/types";
 
-/** Default configuration for the fictional demo business, Northwind Studio. */
-export const DEFAULT_SETTINGS: Settings = {
+/** Settings for the sample workspace (Northwind Studio, a fictional design agency). */
+export const SAMPLE_SETTINGS: Settings = {
   icp: {
     businessName: "Northwind Studio",
     businessDescription:
@@ -60,3 +60,32 @@ export const DEFAULT_SETTINGS: Settings = {
     typeform: true,
   },
 };
+
+/** What a brand-new account starts with: the same scoring model, worded for their company, nothing connected. */
+export function starterSettings(company = "Your company"): Settings {
+  return {
+    icp: {
+      businessName: company,
+      businessDescription: `Describe what ${company} sells and who it sells to. The scorer and reply drafts use this.`,
+      offer: "Projects from $8,000. Larger engagements from $15,000.",
+      criteria: SAMPLE_SETTINGS.icp.criteria.map((c) => ({ ...c })).map((c) =>
+        c.id === "budget"
+          ? { ...c, description: "Stated or implied budget at or above your entry price." }
+          : c.id === "industry"
+            ? { ...c, description: "Industries you do your best work in." }
+            : c.id === "company"
+              ? { ...c, description: "Teams of roughly 5 to 200 people." }
+              : c,
+      ),
+      hotThreshold: 75,
+      warmThreshold: 45,
+    },
+    tone: {
+      preset: "direct",
+      notes: "Plain English. Reference one specific detail from their message. Keep it under 140 words.",
+      signature: company,
+      bookingLink: "",
+    },
+    integrations: { hubspot: false, pipedrive: false, gmail: false, slack: false, calendly: false, zapier: false, n8n: false, make: false, typeform: false },
+  };
+}

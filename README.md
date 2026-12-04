@@ -1,144 +1,112 @@
-# Leadloop: AI lead qualification and follow-up automation
+# Leadloop: inbound lead qualification for agencies and studios
 
 ![Leadloop cover](screenshots/cover.png)
 
-Leadloop is an AI agent for inbound leads. When a lead arrives from a website form, inbox, Typeform, CSV, Zapier or n8n, Leadloop:
+Leadloop scores every inbound lead against your own criteria, drafts the reply and routes it: book a call, nurture or archive. It's built for businesses that sell projects: agencies, studios and consultancies.
 
-1. enriches it,
-2. scores it against your ideal customer profile (ICP), with a reason a human can read,
-3. drafts a personal reply in your tone of voice,
-4. routes it through a visual workflow: book a call, nurture, or archive.
+Live at **https://leadloop-one.vercel.app**. Create an account, or open the sample workspace from the sign-in page to look around with 40 leads already in it.
 
-> **Demo product.** The workspace belongs to "Northwind Studio", a fictional web-design agency. Every lead, company, person and metric is made up.
+## What it does
 
-## Features
+- **Accounts and private workspaces.** Sign up with email and password. Each account gets its own workspace; leads, settings and routing never cross between them.
+- **Inbound URL.** Every workspace has a signed endpoint, `POST /api/inbound/<key>`, that accepts JSON or a plain HTML form post (CORS enabled). Point a website form, Typeform, Zapier, n8n or Make at it.
+- **Scoring.** Up to six weighted criteria, each scored 0 to 10 with a reason. Total = Σ(weight × score) ÷ (Σweight × 10) × 100. Hot and warm thresholds are yours to set (defaults 75 and 45).
+  - The built-in **rules engine** reads stated and implied budgets against the prices in your offer, timelines, team size, industry and buying signals, and spots job applications and vendor pitches.
+  - With `ANTHROPIC_API_KEY` set, **Claude** scores each criterion with structured output instead, and falls back to the rules engine if a call fails.
+- **Replies.** A draft in your tone for every lead, with rewrite options and approval before it is marked sent.
+- **Routing** (`/app/workflows`). A React Flow canvas with trigger, qualify, branch, wait and action steps, and test runs that store nothing.
+- **Pipeline** (`/app`). A dense table with filters, a drag-and-drop board, manual lead entry and deletion.
+- **Insights** (`/app/insights`). Weekly volume by tier, median first reply, funnel, score distribution and sources.
+- **First run.** A new workspace starts empty with three setup steps: scoring profile, inbound URL, first lead.
 
-- **Pipeline board** (`/app`). A kanban board you can drag cards across (New → Qualified → Contacted → Meeting booked → Won / Lost).
-  - Each card shows the AI score ring, tier chip, source and the AI's one-line reason.
-  - Search, tier and source filters.
-  - Stage changes are optimistic and persist through the API.
-- **Lead detail** (`/app/leads/[id]`):
-  - the raw submission (form view or JSON)
-  - AI enrichment
-  - a weighted score breakdown, one row per ICP criterion
-  - the automation timeline
-  - an AI-drafted reply editor with **Regenerate / Make shorter / More formal / Approve & send** (sending is simulated)
-- **Workflow builder** (`/app/workflows`). A React Flow canvas with Trigger, AI qualify, Branch-by-score, Delay and Action nodes.
-  - Edit any node in the inspector, add and delete steps, connect edges, then save.
-  - **Test run** sends a sample hot, warm or cold lead through the real server-side engine. The canvas then animates node by node and logs each step.
-- **Settings** (`/app/settings`):
-  - ICP editor with weighted criteria and hot/warm thresholds
-  - tone-of-voice presets, signature and booking link
-  - integration toggles (stubs)
-  - webhook URL with a copy button
-  - reset demo data
-- **Insights** (`/app/insights`). Speed-to-lead trend, conversion funnel, score distribution by tier, and leads by source.
-- **Simulate incoming lead**. A button that generates a realistic lead, runs the full workflow and shows the result in a toast.
-- **Landing page** (`/`). Animated hero, how it works, features, integrations, stats, developer snippet, and light/dark mode. Responsive.
+### Preview
+
+Outbound delivery isn't wired up yet. Approved replies, Slack alerts and CRM deals are written to the lead's timeline and labelled **Preview** in the UI, but nothing is sent to Gmail, Slack, HubSpot or Pipedrive.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  subgraph Sources
-    F[Website form] & G[Gmail] & T[Typeform] & Z[Zapier / n8n] & C[CSV]
-  end
-  Sources -->|POST /api/leads| W[Webhook route<br/>size cap · rate limit · zod]
-  UI[Next.js App Router UI<br/>pipeline · detail · builder · insights] -->|fetch| API[Route handlers]
-  W --> I[ingestLead]
+  F[Forms · Zapier · n8n] -->|POST /api/inbound/key| IN[Inbound route<br/>signed key · 16 KB cap · zod · rate limit]
+  UI[App UI] -->|session cookie| API[App API<br/>401 without session]
+  IN --> I[ingestLead]
   API --> I
-  I --> E[Workflow engine<br/>trigger → qualify → branch → actions]
+  I --> E[Routing engine<br/>trigger → qualify → branch → actions]
   E --> Q{ANTHROPIC_API_KEY?}
-  Q -->|yes| CL[Claude claude-opus-5-5<br/>structured output · zod schemas]
-  Q -->|no / error| H[Heuristic scorer +<br/>template drafts]
-  E --> A[Simulated actions<br/>Slack · email · CRM · sequence · archive]
-  E --> R[(Repository interface<br/>JSON store)]
+  Q -->|yes| CL[Claude<br/>structured output]
+  Q -->|no / error| H[Rules engine +<br/>template drafts]
+  I --> R[(Workspace store<br/>Postgres jsonb row<br/>or local JSON file)]
   API --> R
 ```
 
-- **Repository pattern.** `src/lib/repo/repository.ts` defines `LeadRepository`, `SettingsRepository` and `WorkflowRepository`. The demo uses an atomic-write JSON file store. To move to Postgres, Prisma or Drizzle you add one new class.
-- **AI layer** (`src/lib/ai`).
-  - `claude.ts` calls `client.beta.messages.parse` with Zod-backed structured output, for both scoring and drafting.
-  - Score weights always come from the ICP, never from the model, so totals are deterministic.
-  - Submissions are marked as untrusted data in the prompt, and refusals are handled.
-  - If the key is missing or any API error occurs, the call falls back to the deterministic heuristic scorer and template drafts, so the product never breaks.
-- **Workflow engine** (`src/lib/workflow/engine.ts`).
-  - It walks the saved graph and picks a branch edge by tier.
-  - Delays don't block: later steps are marked *scheduled* (in production these would go to a queue such as Inngest, QStash or BullMQ).
-  - Disconnected integrations are skipped, and review-mode emails are held for approval.
-- **Hardening.** The webhook enforces a 16 KB body cap, zod validation (422 with details), per-IP rate limits (429 + `Retry-After`) and an optional shared-secret header. The AI endpoints have their own stricter rate-limit bucket.
+- **Auth** (`src/lib/auth`). scrypt password hashes; a stateless session token (`base64url(payload).hmac`) in an HTTP-only, SameSite=Lax cookie, valid 7 days. `src/proxy.ts` guards `/app`. Sign-in, sign-up and the sample workspace go through rate-limited server actions.
+- **Workspaces** (`src/lib/repo`). Each workspace is one JSON document: leads, settings and routing graph. In Postgres it's a `leadloop_workspaces` row written with a revision check (compare-and-swap with retries); locally it's `.data/workspaces/<id>.json`. Every API route resolves the workspace from the session, so a lead id from another workspace returns 404.
+- **Sample workspace.** Each visitor who opens it gets a private, freshly seeded copy (`sample-<id>`). Sample rows untouched for 8 days are pruned.
+- **Inbound key.** `llk_<base64url(workspace)>.<hmac>`, derived from the signing secret, so it can't be guessed or pointed at another workspace.
+- **AI layer** (`src/lib/ai`). `claude.ts` uses `client.beta.messages.parse` with Zod schemas. Weights always come from the profile, never the model. Submissions are passed as untrusted data.
 
 ## Stack
 
-- **App:** Next.js 16 (App Router, Cache Components / PPR), React 19, TypeScript (strict), Tailwind CSS v4.
-- **AI and validation:** Anthropic TypeScript SDK (Claude `claude-opus-5-5`, structured outputs), Zod 4.
-- **UI libraries:** React Flow (`@xyflow/react`), dnd-kit, Recharts, Framer Motion, Radix primitives, lucide icons, sonner, next-themes.
-- **Tooling:** Playwright for the end-to-end smoke test and the screenshots.
+Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS v4, Neon serverless Postgres, Anthropic SDK, Zod 4, React Flow, dnd-kit, Recharts, Radix primitives, sonner. Fonts: Hanken Grotesk and Fragment Mono.
 
 ## Run locally
 
 ```bash
 pnpm install
-cp .env.example .env.local      # optional: add ANTHROPIC_API_KEY for live AI
+cp .env.example .env.local      # all variables are optional locally
 pnpm dev                        # http://localhost:3000
 ```
 
-Production build and checks:
+Without `DATABASE_URL`, users and workspaces are stored as JSON files under `.data/`.
+
+Checks:
 
 ```bash
 pnpm lint && pnpm typecheck && pnpm build
-pnpm start                                         # serves on :3000
-BASE_URL=http://localhost:3000 pnpm smoke          # Playwright click-through of every page (16 checks)
-BASE_URL=http://localhost:3000 pnpm screenshots    # regenerates /screenshots (+ cover.png)
 ```
-
-The first run seeds 40 fictional leads into `.data/leadloop.json`. To restore the seed, use **Settings → Reset demo data** or `POST /api/reset`.
 
 ## Environment variables
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `ANTHROPIC_API_KEY` | No | Turns on live Claude scoring and drafting. When it is unset, the app runs in **demo mode** (badge in the header) with the heuristic engine. |
-| `LEADLOOP_WEBHOOK_SECRET` | No | If set, `POST /api/leads` requires the header `x-leadloop-secret`. |
-| `LEADLOOP_DATA_DIR` | No | Location of the JSON store. Defaults to `./.data`, or `/tmp/leadloop` on Vercel. |
+| `DATABASE_URL` | In production | Postgres connection string (Neon). Tables are created on first use. Without it, data goes to local JSON files. |
+| `AUTH_SECRET` | No | Signs session cookies and inbound keys. If unset, a key is derived from `DATABASE_URL`; set it if you want to rotate sessions independently. |
+| `ANTHROPIC_API_KEY` | No | Turns on Claude scoring and drafting. Without it, the rules engine and templates are used. |
+| `LEADLOOP_DATA_DIR` | No | Where the local JSON store lives. Defaults to `./.data`, or `/tmp/leadloop` on Vercel. |
 
-## Deploy to Vercel
+## Inbound example
 
-1. Push the repo to GitHub and import it at vercel.com/new. The framework preset is detected automatically.
-2. Optionally add `ANTHROPIC_API_KEY` and `LEADLOOP_WEBHOOK_SECRET` under Project → Settings → Environment Variables.
-3. Deploy. The webhook URL is `https://<your-app>.vercel.app/api/leads`, and **Settings** shows it with a copy button.
-4. Note that serverless file storage under `/tmp` is ephemeral, so the demo reseeds itself on a cold start. For real use, implement the repository interface against Postgres (Neon, Supabase) or Vercel KV.
-
-## Webhook example
+Copy the URL from **Settings → Inbound URL**, then:
 
 ```bash
-curl -X POST http://localhost:3000/api/leads \
+curl -X POST "https://leadloop-one.vercel.app/api/inbound/<key>" \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Dana Whitfield",
     "email": "dana@brightpath.example",
     "company": "Brightpath",
     "source": "website_form",
-    "message": "Series A B2B SaaS, ~40 people. Need a new marketing site in Next.js within 6 weeks. Budget around $25k."
+    "message": "Series A B2B SaaS, about 40 people. Need a new marketing site in Next.js within 6 weeks. Budget around $25k."
   }'
 ```
 
-The response is `201`, for example:
+The response is `201` with the decision already made:
 
 ```json
-{ "id": "lead_…", "stage": "qualified", "score": 86, "tier": "hot", "reason": "$25k stated budget, 6-week timeline, B2B SaaS — strong budget fit.", "engine": "heuristic", "steps": [ … ] }
+{ "id": "lead_…", "stage": "qualified", "score": 86, "tier": "hot", "reason": "…", "nextAction": { "type": "book_call", "label": "Send booking link and alert the team" }, "engine": "heuristic", "steps": [ … ] }
 ```
 
-Common aliases from Typeform, Zapier and n8n are mapped automatically: `full_name`, `first_name` + `last_name`, `work_email`, `company_name`, `project_details` and others. Unknown fields are kept under `extra`.
+Errors: `400` bad body, `404` unknown key, `413` over 16 KB, `422` validation (with details), `429` rate limited (with `Retry-After`). Common aliases are mapped automatically (`full_name`, `first_name` + `last_name`, `work_email`, `company_name`, `project_details` and more); unknown fields are kept under `extra`. Full reference at `/docs`.
 
 ## Project layout
 
 ```
-src/app/                 pages + API route handlers
-src/components/          ui primitives, marketing sections, app screens
-src/lib/ai/              Claude client, heuristic scorer, draft templates
-src/lib/workflow/        graph types, default workflow, engine
-src/lib/repo/            repository interfaces + JSON store
-scripts/                 smoke.mjs, screenshots.mjs, cover/
-screenshots/             1440×900 + 390×844 PNGs, cover.png
+src/app/                 marketing pages, auth pages, app screens, API route handlers
+src/components/          ui primitives, landing sections, app screens
+src/lib/auth/            passwords, session token, inbound key, user store
+src/lib/repo/            workspace store (Postgres / file) and repository
+src/lib/ai/              Claude client, rules engine, reply templates
+src/lib/workflow/        routing graph types, default routing, engine
 ```
+
+People and companies in the sample workspace are fictional.

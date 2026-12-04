@@ -3,14 +3,14 @@ import type { WorkflowGraph } from "./types";
 const COL = { hot: 0, warm: 300, cold: 600 };
 const ROW = [0, 125, 250, 400, 525, 650];
 
-/** The default automation for Northwind Studio, laid out top-to-bottom. */
+/** The default routing every workspace starts with, laid out top-to-bottom. */
 export const DEFAULT_WORKFLOW: WorkflowGraph = {
   id: "wf_inbound",
   name: "Inbound lead routing",
   updatedAt: new Date(0).toISOString(),
   nodes: [
     { id: "trigger", position: { x: COL.warm, y: ROW[0] }, config: { kind: "trigger", label: "New lead received", sources: "all" } },
-    { id: "qualify", position: { x: COL.warm, y: ROW[1] }, config: { kind: "qualify", label: "AI qualify & enrich", engine: "auto" } },
+    { id: "qualify", position: { x: COL.warm, y: ROW[1] }, config: { kind: "qualify", label: "Qualify & enrich", engine: "auto" } },
     { id: "branch", position: { x: COL.warm, y: ROW[2] }, config: { kind: "branch", label: "Route by score", hotThreshold: 75, warmThreshold: 45 } },
 
     { id: "hot_slack", position: { x: COL.hot, y: ROW[3] }, config: { kind: "action", action: "slack_alert", label: "Slack alert", target: "#sales-hot" } },

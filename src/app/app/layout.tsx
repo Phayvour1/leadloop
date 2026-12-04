@@ -1,27 +1,28 @@
-import Link from "next/link";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { MobileNav, MobileNavView, Sidebar, SidebarView } from "@/components/app/sidebar";
-import { Logo } from "@/components/logo";
+import { Sidebar } from "@/components/app/sidebar";
+import { isLiveAI } from "@/lib/ai";
+import { CLAUDE_MODEL } from "@/lib/ai/claude";
+import { getSession } from "@/lib/auth/session";
+
+export const metadata: Metadata = { title: "Pipeline" };
+
+async function Nav() {
+  const session = await getSession();
+  if (!session) redirect("/login");
+  const engine = isLiveAI() ? CLAUDE_MODEL : "rules v1";
+  return <Sidebar user={{ name: session.name, company: session.company, sample: Boolean(session.sample), engine }} />;
+}
 
 export default function AppLayout({ children }: LayoutProps<"/app">) {
   return (
-    <div className="flex min-h-dvh">
-      <Suspense fallback={<SidebarView pathname="" />}>
-        <Sidebar />
+    <div className="flex min-h-dvh flex-col lg:flex-row">
+      <Suspense fallback={<div className="hidden w-[216px] shrink-0 border-r border-border bg-surface lg:block" />}>
+        <Nav />
       </Suspense>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center justify-between border-b border-border px-4 py-3 lg:hidden">
-          <Link href="/" aria-label="Leadloop home">
-            <Logo />
-          </Link>
-          <span className="rounded bg-lime px-1.5 text-[10px] font-semibold text-lime-foreground">DEMO · Northwind Studio</span>
-        </div>
-        <Suspense fallback={<MobileNavView pathname="" />}>
-          <MobileNav />
-        </Suspense>
-        {children}
-      </div>
+      <div className="flex min-w-0 flex-1 flex-col">{children}</div>
     </div>
   );
 }

@@ -1,18 +1,18 @@
 import { NextResponse } from "next/server";
 
+import { unauthorized, workspaceOf } from "@/lib/api";
 import { generateFakeLead } from "@/lib/fake-lead";
 import { limitAI, parseWith, readJson } from "@/lib/http";
-import { getRepositories } from "@/lib/repo";
+import { getRepository } from "@/lib/repo";
 import type { Lead } from "@/lib/types";
 import { createId } from "@/lib/utils";
 import { TestRunSchema } from "@/lib/validation";
 import { executeWorkflow } from "@/lib/workflow/engine";
 
-/**
- * POST /api/workflows/test-run — dry-run the (possibly unsaved) graph against a
- * sample lead. Nothing is persisted.
- */
+/** POST /api/workflows/test-run: dry-run the (possibly unsaved) graph against a test enquiry. Nothing is stored. */
 export async function POST(request: Request) {
+  const workspace = workspaceOf(request);
+  if (!workspace) return unauthorized();
   const limited = limitAI(request, "test-run");
   if (limited) return limited;
 
@@ -26,6 +26,6 @@ export async function POST(request: Request) {
   const now = new Date().toISOString();
   const lead: Lead = { id: createId("test_"), raw, stage: "new", timeline: [], createdAt: now, updatedAt: now };
 
-  const run = await executeWorkflow(graph, lead, { settings: await getRepositories().settings.get() });
+  const run = await executeWorkflow(graph, lead, { settings: await getRepository(workspace).getSettings() });
   return NextResponse.json({ run });
 }

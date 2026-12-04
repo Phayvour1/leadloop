@@ -2,7 +2,7 @@ import "server-only";
 
 /**
  * Fixed-window, per-IP rate limiter held in memory.
- * Good enough for a single instance / demo; swap for Upstash Ratelimit or
+ * Approximate across instances; swap for Upstash Ratelimit or
  * Vercel KV when running many instances.
  */
 

@@ -13,7 +13,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { SOURCE_META, STAGE_META } from "@/lib/constants";
 import { LEAD_STAGES, type EmailDraft, type Lead, type LeadStage } from "@/lib/types";
-import { cn, formatDateTime, formatRelative } from "@/lib/utils";
+import { LocalDateTime } from "@/components/local-time";
+import { cn, formatRelative } from "@/lib/utils";
 
 type DraftVariant = "regenerate" | "shorter" | "formal";
 
@@ -392,7 +393,7 @@ function RawSubmission({ lead }: { lead: Lead }) {
           </dl>
           {raw.extra && Object.keys(raw.extra).length > 0 && <p className="mt-2 text-[11.5px] text-subtle">{Object.keys(raw.extra).length} extra field(s) kept. See JSON.</p>}
           <p className="num mt-2.5 text-[11px] text-subtle">
-            {SOURCE_META[raw.source].label.toLowerCase()} · {formatDateTime(raw.receivedAt)}
+            {SOURCE_META[raw.source].label.toLowerCase()} · <LocalDateTime iso={raw.receivedAt} />
           </p>
         </div>
       )}
@@ -416,7 +417,7 @@ function TimelinePanel({ lead }: { lead: Lead }) {
           const scheduled = new Date(event.at).getTime() > now;
           return (
             <li key={event.id} className="grid grid-cols-[112px_12px_1fr] gap-2 px-3.5 py-1.5 text-[12.5px]">
-              <span className="num whitespace-nowrap pt-px text-[11px] text-subtle">{formatDateTime(event.at)}</span>
+              <span className="num whitespace-nowrap pt-px text-[11px] text-subtle"><LocalDateTime iso={event.at} /></span>
               <span className="pt-1.5">
                 <span
                   className={cn(

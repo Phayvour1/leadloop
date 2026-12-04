@@ -37,8 +37,9 @@ export function formatRelative(iso: string, now: Date = new Date()): string {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-export function formatDateTime(iso: string): string {
+export function formatDateTime(iso: string, timeZone?: string): string {
   return new Date(iso).toLocaleString("en-US", {
+    timeZone,
     month: "short",
     day: "numeric",
     hour: "numeric",

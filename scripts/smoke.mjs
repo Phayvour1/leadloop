@@ -22,7 +22,8 @@ const watch = (page, tag) => {
 };
 
 const browser = await chromium.launch();
-const newCtx = (opts = {}) => browser.newContext({ viewport: { width: 1440, height: 900 }, ...opts });
+// A timezone far from UTC, so date formatting that differs between server and browser shows up as a hydration error.
+const newCtx = (opts = {}) => browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: "Pacific/Auckland", ...opts });
 
 // 1. Signed out: redirect + 401s
 {
